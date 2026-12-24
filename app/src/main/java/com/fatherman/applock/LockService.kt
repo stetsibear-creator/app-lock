@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -20,7 +21,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.FrameLayout
 import android.widget.ImageView
-import android.widget.Toast
+import android.widget.TextView
 
 /**
  * Watches which app comes to the front. A locked one is covered at once, then the lock screen opens
@@ -35,11 +36,21 @@ class LockService : AccessibilityService() {
     private var launchedFor = ""
     private val activities = HashMap<String, Boolean>()
 
+    /** Covered on the tap of its icon, before the app itself has appeared. */
+    private var expecting = false
+    private var lockUpAt = 0L
+    private val patches = HashMap<Int, View>()
+    private var names = emptyMap<String, String>()
+    private var namesFor = emptySet<String>()
+    private val launcher by lazy {
+        packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName
+    }
+
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context, i: Intent) {
             if (i.action == Intent.ACTION_SCREEN_OFF) {
                 Session.lockAll()
-                uncover()
+                unlocked()
             } else check()
         }
     }
@@ -57,7 +68,7 @@ class LockService : AccessibilityService() {
     override fun onUnbind(intent: Intent?): Boolean {
         live = null
         main.removeCallbacksAndMessages(null)
-        uncover()
+        unlocked()
         try {
             unregisterReceiver(screen)
         } catch (_: IllegalArgumentException) {
@@ -69,12 +80,40 @@ class LockService : AccessibilityService() {
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
         if (Session.gate.locked.isEmpty()) return
+        if (e.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) return iconTapped(e)
         // The event names the app before its window is listed, which saves a moment.
         val opened = if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val pkg = e.packageName?.toString()
             if (pkg != null && pkg in Session.gate.locked && isActivity(pkg, e.className?.toString())) pkg else null
         } else null
         check(opened)
+    }
+
+    /** Opening from an icon: cover first, so not even the opening animation shows the app. */
+    private fun iconTapped(e: AccessibilityEvent) {
+        if (e.packageName?.toString() != launcher || cover != null) return
+        val locked = Session.gate.locked
+        if (namesFor != locked) {
+            namesFor = locked
+            names = locked.mapNotNull { pkg ->
+                try {
+                    packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() to pkg
+                } catch (_: PackageManager.NameNotFoundException) {
+                    null
+                }
+            }.toMap()
+        }
+        val said = (e.text.map { it?.toString() } + e.contentDescription?.toString()).filterNotNull()
+        // Launchers add to the name when there are notifications: "Name, 3 new" or "Name has 3 notifications".
+        val app = names.entries.firstOrNull { (name, _) ->
+            said.any { it.equals(name, true) || it.startsWith("$name,", true) || it.startsWith("$name has ", true) }
+        }?.value ?: return
+        val now = Session.now()
+        if (!Session.gate.blocked(app, now)) return
+        expecting = true
+        cover(app, now)
+        main.removeCallbacks(again)
+        main.postDelayed(again, 250)
     }
 
     private fun isActivity(pkg: String, cls: String?): Boolean {
@@ -89,31 +128,43 @@ class LockService : AccessibilityService() {
         }
     }
 
-    private fun onScreen(): MutableSet<String> {
-        val out = HashSet<String>()
-        for (w in windows) {
-            if (w.type != AccessibilityWindowInfo.TYPE_APPLICATION || w.isInPictureInPictureMode) continue
-            w.root?.packageName?.let { out.add(it.toString()) }
-        }
-        return out
-    }
+    private fun appWindows(): List<Pair<String, AccessibilityWindowInfo>> = windows
+        .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && !it.isInPictureInPictureMode }
+        .mapNotNull { w -> w.root?.packageName?.let { it.toString() to w } }
 
     fun check(opened: String? = null) {
         val gate = Session.gate
         // Alarms and calls that show over the phone's own lock screen are left alone.
         if (!getSystemService(PowerManager::class.java).isInteractive ||
             getSystemService(KeyguardManager::class.java).isKeyguardLocked
-        ) return uncover()
+        ) {
+            patch(emptyList())
+            return uncover()
+        }
 
         val now = Session.now()
-        val seen = onScreen()
+        val open = appWindows()
+        val seen = open.mapTo(HashSet()) { it.first }
         if (opened != null) seen.add(opened)
-        // A window that was just covered may not be listed yet.
-        else if (cover != null && now - coveredAt < 1000) seen.add(coveredApp)
+        if (cover != null && expecting) {
+            if (coveredApp in seen) expecting = false
+            else if (now - coveredAt < 1500) return lookAgain()
+        }
+        // While screens are changing, an app that was just covered may not be listed.
+        if (cover != null && !expecting && (now - coveredAt < 1000 || seen.isEmpty() || seen == setOf(packageName))) {
+            seen.add(coveredApp)
+        }
         gate.seen(seen, now)
 
-        val app = seen.firstOrNull { gate.blocked(it) } ?: return uncover()
-        if (LockActivity.shownFor == app) return uncover()
+        val app = seen.firstOrNull { gate.blocked(it, now) }
+        val lockUp = LockActivity.shownFor
+        // Beside the lock screen (split screen, pop-up window) the app's own part gets covered.
+        patch(if (lockUp == null || now - lockUpAt < 700) emptyList() else open.filter { gate.blocked(it.first, now) }.map { it.second })
+        if (app == null || lockUp == app) {
+            uncover()
+            if (lockUp != null) lookAgain()
+            return
+        }
 
         cover(app, now)
         if (now - coveredAt > 5000) {
@@ -127,23 +178,69 @@ class LockService : AccessibilityService() {
             launchedAt = now
             startActivity(LockActivity.intent(this, app))
         }
+        lookAgain()
+    }
+
+    private val again = Runnable { if (cover != null || patches.isNotEmpty() || LockActivity.shownFor != null) check() }
+
+    private fun lookAgain() {
         main.removeCallbacks(again)
         main.postDelayed(again, 250)
     }
 
-    private val again = Runnable { if (cover != null) check() }
-
-    /** The lock screen is up. If the app is still visible beside it (split screen), leave both. */
-    fun lockShown(app: String) {
+    /** The lock screen is up, so the cover can go. */
+    fun lockShown() {
         uncover()
         launchedAt = 0
-        main.postDelayed({
-            if (LockActivity.shownFor == app && Session.gate.blocked(app) && app in onScreen()) {
-                Toast.makeText(this, "Unlock this app full screen first", Toast.LENGTH_LONG).show()
-                performGlobalAction(GLOBAL_ACTION_HOME)
-            }
-        }, 2000)
+        lockUpAt = Session.now()
+        lookAgain()
     }
+
+    fun unlocked() {
+        patch(emptyList())
+        uncover()
+    }
+
+    private fun patch(over: List<AccessibilityWindowInfo>) {
+        val wm = getSystemService(WindowManager::class.java)
+        val ids = over.map { it.id }
+        for (id in patches.keys.filter { it !in ids }) wm.removeViewImmediate(patches.remove(id))
+        for (w in over) {
+            val r = Rect()
+            w.getBoundsInScreen(r)
+            val old = patches[w.id]
+            val lp = (old?.layoutParams as? WindowManager.LayoutParams) ?: overlay()
+            if (old != null && lp.x == r.left && lp.y == r.top && lp.width == r.width() && lp.height == r.height()) continue
+            lp.gravity = Gravity.TOP or Gravity.START
+            lp.x = r.left
+            lp.y = r.top
+            lp.width = r.width()
+            lp.height = r.height()
+            if (old != null) {
+                wm.updateViewLayout(old, lp)
+                continue
+            }
+            val t = TextView(this)
+            t.text = "Locked\n\nTap to use your thumbprint or phone lock, or close this app and open it full screen."
+            t.setTextColor(Look.TEXT)
+            t.textSize = 16f
+            t.gravity = Gravity.CENTER
+            t.setPadding(24, 24, 24, 24)
+            t.setBackgroundColor(Look.SURFACE)
+            t.setOnClickListener { LockActivity.live?.askAgain() }
+            wm.addView(t, lp)
+            patches[w.id] = t
+            Log.i(TAG, "covered part of the screen $r")
+        }
+    }
+
+    private fun overlay() = WindowManager.LayoutParams(
+        WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+        PixelFormat.OPAQUE
+    ).also { it.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS }
 
     private fun cover(app: String, now: Long) {
         if (cover != null) {
@@ -161,25 +258,17 @@ class LockService : AccessibilityService() {
         icon.setImageResource(R.drawable.ic_lock)
         val size = (120 * resources.displayMetrics.density).toInt()
         v.addView(icon, FrameLayout.LayoutParams(size, size, Gravity.CENTER))
-        val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.OPAQUE
-        )
-        lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         try {
-            getSystemService(WindowManager::class.java).addView(v, lp)
+            getSystemService(WindowManager::class.java).addView(v, overlay())
             cover = v
-            Log.i(TAG, "covered $app")
+            Log.i(TAG, "covered $app" + if (expecting) " on tap" else "")
         } catch (t: Throwable) {
             Log.w(TAG, "no cover", t)
         }
     }
 
     private fun uncover() {
-        main.removeCallbacks(again)
+        expecting = false
         val v = cover ?: return
         cover = null
         try {

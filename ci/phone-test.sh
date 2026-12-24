@@ -22,7 +22,7 @@ pin() {
     if [ $c = 0 ]; then x=540; y=$((y0+675)); else n=$((c-1)); x=$((295+(n%3)*243)); y=$((y0+(n/3)*225)); fi
     cmd="$cmd input tap $x $y;"
   done
-  adb shell "$cmd"
+  sleep 1.5; adb shell "$cmd"
 }
 adb root >/dev/null; adb wait-for-device; sleep 2
 adb shell settings put system screen_off_timeout 1800000
@@ -102,24 +102,35 @@ ok "closing the phone lock box does not open the app" LOCK "$(front)"
 pin 2468; ok "PIN works after closing it" A "$(until_front A 6)"; home
 adb shell locksettings clear --old 1357 >/dev/null; LOW=0
 
+# Opened by tapping its icon, while it is still in memory
+Y=com.google.android.youtube
+set_app --es apps $A,$Y >/dev/null; home
+yfront() { case "$(top)" in $Y/*) echo Y;; *) front;; esac; }
+tapY() { adb shell input tap 912 1588; }
+tapY; ok "icon tap is locked" LOCK "$(until_front LOCK 10)"; pin 2468; sleep 8; shot 14-youtube; say "opened: $(yfront)"; home; sleep 3
+adb shell "screenrecord --time-limit 9 --size 540x1200 /sdcard/icon.mp4" & REC=$!
+sleep 4; tapY; ok "icon tap locks again" LOCK "$(until_front LOCK 10)"; wait $REC; adb pull /sdcard/icon.mp4 out/ >/dev/null; home
+set_app --es apps $A >/dev/null
 # Split screen: both apps side by side, one of them locked
 tid() { adb shell am stack list | grep "$1/" | grep -oE 'taskId=[0-9]+' | head -1 | cut -d= -f2; }
 start $A; until_front LOCK 8 >/dev/null; pin 2468; until_front A 6 >/dev/null; sleep 2; home
 start $B; sleep 3; TA=$(tid $A)
-adb shell dumpsys activity service SystemUIService WMShell splitscreen moveToSideStage $TA 1 > out/split.txt 2>&1
-sleep 1.5; shot 12-split-a; sleep 4; shot 12-split-b; say "split screen: $(front)"
-adb shell dumpsys activity service SystemUIService WMShell splitscreen exitSplitScreen $TA >> out/split.txt 2>&1; home
+adb shell wm shell splitscreen moveToSideStage $TA 1 > out/split.txt 2>&1; sleep 5; shot 12-split-b; say "split screen: $(front)"
+adb shell wm shell help 2>&1 | grep -i -A12 split >> out/split.txt
+adb shell wm shell splitscreen exitSplitScreen $TA >> out/split.txt 2>&1; home
 # Small floating window
 adb shell settings put global enable_freeform_support 1; adb shell settings put global force_resizable_activities 1
 adb shell am force-stop $A; adb shell am start --windowingMode 5 -a android.settings.SETTINGS >/dev/null
-sleep 2; shot 12-float-a; sleep 4; shot 12-float-b; say "floating window: $(front)"; home
+sleep 2; shot 12-float-a; sleep 4; shot 12-float-b; say "floating window: $(front)"; adb shell am force-stop $A; home
 
 # Restart the phone
+adb logcat -d | grep -E ' AppLock *:|FATAL|E AndroidRuntime' | tail -120 > out/log1.txt
+ok "no crashes before the restart" 0 "$(adb logcat -d -b crash | grep -c "$ME")"
 adb reboot; adb wait-for-device; for _ in $(seq 60); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done; sleep 20
 adb shell wm dismiss-keyguard; sleep 3
 start $A; for i in 1 2 3 4 5; do shot 13-after-restart-$i; done; ok "locks after a phone restart" LOCK "$(until_front LOCK 20)"; sleep 2; shot 13-after-restart-9
 
-adb logcat -d | grep -E 'AppLock|AndroidRuntime|FATAL' | tail -80 > out/log.txt
+adb logcat -d | grep -E ' AppLock *:|FATAL|E AndroidRuntime' | tail -80 > out/log.txt
 ok "no crashes" 0 "$(adb logcat -d -b crash | grep -c "$ME")"
 say "passed $(grep -c ^PASS $R), failed $(grep -c ^FAIL $R)"
 exit 0

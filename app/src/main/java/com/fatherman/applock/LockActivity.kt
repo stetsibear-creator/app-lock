@@ -33,6 +33,7 @@ class LockActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        live = this
         Session.load(this)
         open(intent)
     }
@@ -92,14 +93,14 @@ class LockActivity : Activity() {
 
     private fun shown() {
         // Reached again after the app was already unlocked another way.
-        if (app != packageName && !Session.gate.blocked(app)) {
+        if (app != packageName && !Session.gate.blocked(app, Session.now())) {
             finishAndRemoveTask()
             return
         }
         if (shownFor != app) {
             shownFor = app
             android.util.Log.i(LockService.TAG, "lock screen up for $app")
-            LockService.live?.lockShown(app)
+            LockService.live?.lockShown()
         }
         if (!asked && canAsk()) ask()
     }
@@ -114,6 +115,7 @@ class LockActivity : Activity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (live === this) live = null
         stopAsking()
         message.removeCallbacks(tick)
     }
@@ -189,6 +191,7 @@ class LockActivity : Activity() {
         shownFor = null
         if (app == packageName) Session.settingsOpenUntil = Long.MAX_VALUE
         else Session.gate.unlock(app, Session.now())
+        LockService.live?.unlocked()
         finishAndRemoveTask()
     }
 
@@ -201,8 +204,16 @@ class LockActivity : Activity() {
 
     override fun onKeyDown(code: Int, e: KeyEvent) = pad.key(code) || super.onKeyDown(code, e)
 
+    /** Asks for the thumbprint or phone lock again. */
+    fun askAgain() {
+        if (canAsk()) ask()
+    }
+
     companion object {
         private const val APP = "app"
+
+        var live: LockActivity? = null
+            private set
 
         /** The app this screen is covering right now, or null when it is not in front. */
         var shownFor: String? = null

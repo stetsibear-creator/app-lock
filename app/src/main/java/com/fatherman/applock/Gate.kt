@@ -19,8 +19,7 @@ class Gate(var locked: Set<String> = emptySet(), var relockMs: Long = 0) {
         while (each.hasNext()) {
             val (pkg, pass) = each.next()
             if (pkg in visible) {
-                val left = pass.leftAt
-                if (left != null && now - left > maxOf(relockMs, BLINK_MS)) {
+                if (pass.over(now)) {
                     each.remove()
                 } else {
                     pass.seen = true
@@ -35,7 +34,9 @@ class Gate(var locked: Set<String> = emptySet(), var relockMs: Long = 0) {
         }
     }
 
-    fun blocked(pkg: String) = pkg in locked && pkg !in passes
+    private fun Pass.over(now: Long) = leftAt.let { it != null && now - it > maxOf(relockMs, BLINK_MS) }
+
+    fun blocked(pkg: String, now: Long) = pkg in locked && passes[pkg]?.over(now) != false
 
     companion object {
         /** Screen changes can hide an app for an instant; that is not leaving it. */
