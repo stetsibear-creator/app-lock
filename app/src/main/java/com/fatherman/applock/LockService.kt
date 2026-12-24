@@ -1,7 +1,6 @@
 package com.fatherman.applock
 
 import android.accessibilityservice.AccessibilityService
-import android.appwidget.AppWidgetManager
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -116,7 +115,7 @@ class LockService : AccessibilityService() {
     /** Where each unlocked app's card was on the recent apps screen, 0 is the left edge and 1 the right. */
     private val cards = HashMap<String, Float>()
     private var onRecents = false
-    private val shades = ArrayList<View>()
+    private val shades = ArrayList<CoverView>()
 
     private val appNames by lazy {
         packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
@@ -130,7 +129,7 @@ class LockService : AccessibilityService() {
      * and works out swipes: Android never says "he swiped this app away", so a card that was in
      * the middle and is now gone was swiped.
      */
-    private fun readRecents(now: Long): List<Rect> {
+    private fun readRecents(now: Long): List<Cover> {
         onRecents = false
         val gate = Session.gate
         if (gate.locked.isEmpty()) {
@@ -150,7 +149,7 @@ class LockService : AccessibilityService() {
         var empty = false
         val every = HashSet<Rect>()
         val here = HashMap<String, Float>()
-        val hide = ArrayList<Rect>()
+        val hide = ArrayList<Pair<Rect, Rect>>()
         val screen = screenArea()
         val wide = screen.width()
         val tall = screen.height()
@@ -174,7 +173,7 @@ class LockService : AccessibilityService() {
                     val at = Rect()
                     node.getBoundsInScreen(at)
                     here[pkg] = at.exactCenterX() / wide
-                    if (gate.blocked(pkg, now)) cardAround(node, at, wide, tall)?.let { hide.add(it) }
+                    if (gate.blocked(pkg, now)) cardAround(node, at, wide, tall)?.let { hide.add(it to at) }
                 }
             }
         }
@@ -192,10 +191,18 @@ class LockService : AccessibilityService() {
         } else cards.clear()
         if (!onRecents || empty) return emptyList()
         // Cards are stacked: each one lies on top of the one to its left. Only cover what shows.
-        return hide.distinct().mapNotNull { card ->
+        return hide.distinctBy { it.first }.mapNotNull { (card, name) ->
             val over = every.filter { it != card && it.left > card.left + wide / 20 && it.left < card.right }
             val shown = Rect(maxOf(card.left, 0), card.top, minOf(card.right, over.minOfOrNull { it.left } ?: wide, wide), card.bottom)
-            shown.takeIf { it.width() > wide / 25 }
+            // The app's icon sits half over the top of its preview: start there and cut around it.
+            var icon: Rect? = null
+            if (name.height() < card.height() / 5 && name.centerY() < card.top + card.height() / 5) {
+                if (name.width() < card.width() / 3) {
+                    shown.top = maxOf(shown.top, name.centerY())
+                    icon = name
+                } else shown.top = maxOf(shown.top, name.bottom)
+            }
+            if (shown.width() > wide / 25) Cover(shown, dp(22f), icon) else null
         }
     }
 
@@ -213,8 +220,11 @@ class LockService : AccessibilityService() {
         return null
     }
 
-    /** Home screen widgets of apps that are locked right now. */
-    private fun widgets(now: Long): List<Rect> {
+    /**
+     * Home screen widgets of apps that are locked right now. Android marks what a widget draws with
+     * its own app's name; icons and labels belong to the home screen, so they are never covered.
+     */
+    private fun widgets(now: Long): List<Cover> {
         if (onRecents) return emptyList()
         val screen = screenArea()
         // The pulled-down notification panel lies over the home screen: no boxes on top of it.
@@ -224,69 +234,68 @@ class LockService : AccessibilityService() {
                 w.root?.packageName?.toString() == "com.android.systemui"
         }
         if (panelDown) return emptyList()
-        val home = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+        val shut = Session.gate.locked.filter { it != launcher && Session.gate.blocked(it, now) }.toSet()
+        if (shut.isEmpty()) return emptyList()
+
+        val found = ArrayList<Cover>()
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
             .mapNotNull { it.root }
             .filter { it.packageName?.toString() == launcher }
-        if (home.isEmpty()) return emptyList()
-
-        val (shut, others) = AppWidgetManager.getInstance(this).installedProviders
-            .partition { Session.gate.blocked(it.provider.packageName, now) }
-        // A widget is only known by its name, so a name an unlocked app also uses is left alone.
-        val names = shut.map { it.loadLabel(packageManager).lowercase() }.toSet() -
-            others.map { it.loadLabel(packageManager).lowercase() }.toSet()
-        if (names.isEmpty()) return emptyList()
-
-        val found = ArrayList<Rect>()
-        val queue = ArrayDeque<AccessibilityNodeInfo>()
-        home.forEach { queue.add(it) }
+            .forEach { queue.add(it) }
         var left = 800
         while (queue.isNotEmpty() && left-- > 0) {
             val node = queue.removeFirst()
-            // An app icon has nothing inside it; a widget does.
-            val inside = node.childCount
-            val said = node.contentDescription?.toString()?.lowercase()
-            if (inside > 0 && node.isVisibleToUser && said != null && said in names) {
-                val at = Rect()
-                node.getBoundsInScreen(at)
-                if (at.intersect(screen)) found.add(at)
-                continue
+            val drawn = Rect()
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                if (child.packageName?.toString() !in shut) queue.add(child)
+                else if (child.isVisibleToUser) drawn.union(Rect().also { child.getBoundsInScreen(it) })
             }
-            for (i in 0 until inside) node.getChild(i)?.let { queue.add(it) }
+            if (!drawn.isEmpty && drawn.intersect(screen)) {
+                // Samsung widgets have very round corners.
+                found.add(Cover(drawn, minOf(drawn.height() / 2f, dp(34f))))
+            }
         }
         return found
     }
 
     /** Floating mini windows of apps that are locked right now. */
-    private fun floating(): List<Rect> = windows
+    private fun floating(): List<Cover> = windows
         .filter { w ->
             val pkg = w.root?.packageName?.toString()
             w.isInPictureInPictureMode && pkg != null && Session.gate.blocked(pkg, Session.now())
         }
-        .map { w -> Rect().also { w.getBoundsInScreen(it) } }
+        .map { w -> Cover(Rect().also { w.getBoundsInScreen(it) }, dp(16f)) }
 
-    /** "Locked" boxes that hide previews. Touches go straight through them. */
-    private fun shade(over: List<Rect>) {
+    private fun dp(v: Float) = v * resources.displayMetrics.density
+
+    /** "Locked" boxes that hide previews, no bigger than what they hide. Touches go straight through. */
+    private fun shade(over: List<Cover>) {
         val wm = getSystemService(WindowManager::class.java)
         while (shades.size > over.size) wm.removeViewImmediate(shades.removeAt(shades.size - 1))
-        over.forEachIndexed { i, r ->
+        over.forEachIndexed { i, c ->
             val old = shades.getOrNull(i)
             val lp = (old?.layoutParams as? WindowManager.LayoutParams)
-                ?: overlay().also { it.flags = it.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE }
-            if (old != null && lp.x == r.left && lp.y == r.top && lp.width == r.width() && lp.height == r.height()) return@forEachIndexed
+                ?: overlay().also {
+                    it.flags = it.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                    it.format = PixelFormat.TRANSLUCENT
+                }
+            if (old != null && old.cover == c) return@forEachIndexed
+            val r = c.area
             lp.gravity = Gravity.TOP or Gravity.START
             lp.x = r.left
             lp.y = r.top
             lp.width = r.width()
             lp.height = r.height()
-            if (old != null) wm.updateViewLayout(old, lp) else {
-                val t = TextView(this)
-                t.text = "Locked"
-                t.setTextColor(Look.TEXT)
-                t.textSize = 18f
-                t.gravity = Gravity.CENTER
-                t.setBackgroundColor(Look.SURFACE)
-                wm.addView(t, lp)
-                shades.add(t)
+            if (old != null) {
+                old.cover = c
+                wm.updateViewLayout(old, lp)
+            } else {
+                val v = CoverView(this)
+                v.cover = c
+                wm.addView(v, lp)
+                shades.add(v)
             }
         }
     }
