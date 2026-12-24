@@ -13,14 +13,15 @@ import android.widget.TextView
 
 /** Colors and shared pieces of every screen. */
 object Look {
-    const val BG = 0xFF0A0D18.toInt()
-    const val SURFACE = 0xFF151A2E.toInt()
-    const val RAISED = 0xFF252D4D.toInt()
-    const val ACCENT = 0xFF8E97FF.toInt()
+    const val EDGE = 0xFF454545.toInt()
+    const val BG = 0xFF000000.toInt()
+    const val SURFACE = 0xFF141414.toInt()
+    const val RAISED = 0xFF262626.toInt()
+    const val ACCENT = 0xFFFFFFFF.toInt()
     const val TEXT = 0xFFFFFFFF.toInt()
-    const val DIM = 0xFFABB0C6.toInt()
-    const val GOOD = 0xFF8FE3B0.toInt()
-    const val BAD = 0xFFFF8A80.toInt()
+    const val DIM = 0xFFA8A8A8.toInt()
+    const val GOOD = 0xFFFFFFFF.toInt()
+    const val BAD = 0xFFFFFFFF.toInt()
 
     fun Context.dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -52,7 +53,7 @@ object Look {
         val c = b.context
         b.setTextColor(if (main) BG else TEXT)
         b.background = RippleDrawable(
-            ColorStateList.valueOf(0x44FFFFFF), c.box(if (main) ACCENT else RAISED, 26, if (main) 0 else 0xFF4A5488.toInt()), null
+            ColorStateList.valueOf(0x44FFFFFF), c.box(if (main) ACCENT else RAISED, 26, if (main) 0 else EDGE), null
         )
     }
 

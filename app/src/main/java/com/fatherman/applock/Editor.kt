@@ -66,26 +66,41 @@ class Editor(private val act: Activity, private val app: String, private val nam
         col.orientation = LinearLayout.VERTICAL
         col.setPadding(act.dp(18), act.dp(18), act.dp(18), act.dp(32))
         with(col) {
-            add(act.words(if (own) "App Lock opens after" else "$name opens after", 24f, bold = true))
+            add(act.words(if (own) "How to open App Lock" else "How to open $name", 24f, bold = true))
             val r = rule()
-            add(act.words(if (r.groups.isEmpty()) "Nothing picked yet." else r.words(), 17f, Look.GOOD), 6)
-            if (boxes.size > 1) choice("Every box", "Any one box", every) { every = it }
+            add(act.panel {
+                add(act.words("To open it you do:", 14f, Look.DIM))
+                add(act.words(if (r.groups.isEmpty()) "Nothing picked yet." else r.words(), 18f, bold = true), 4)
+            }, 10)
+            if (!own && app !in store.apps) add(act.words("Filled in with what you saved last time. Change anything below.", 14f, Look.DIM), 10)
+            if (boxes.size > 1) {
+                add(act.words("With ${boxes.size} groups, you must finish:", 16f), 18)
+                choice(if (boxes.size == 2) "Both groups" else "All groups", "Just one group", every) { every = it }
+            }
 
             boxes.forEachIndexed { i, box ->
                 add(act.panel {
-                    add(act.words("Box ${i + 1}", 18f, bold = true))
-                    add(act.words(if (box.steps.isEmpty()) "Empty" else box.steps.joinToString("\n") { it.title }, 16f, Look.DIM), 4)
-                    if (box.steps.size > 1) choice("Any one of these", "All of these", !box.all) { box.all = !it }
-                    button("Choose ways", true, mark = "choose$i") { pickSteps(box) }
-                    if (boxes.size > 1) button("Remove this box", mark = "remove$i") {
+                    add(act.words(if (boxes.size > 1) "Group ${i + 1}" else "Ways to open it", 18f, bold = true))
+                    if (box.steps.isEmpty()) add(act.words("Nothing picked.", 16f, Look.DIM), 6)
+                    for (s in box.steps) {
+                        add(act.words(s.title, 16f), 8)
+                        add(act.words(s.hint, 14f, Look.DIM))
+                    }
+                    if (box.steps.size > 1) {
+                        add(act.words("In this group you must do:", 16f), 14)
+                        choice("Just one of them", "All of them", !box.all) { box.all = !it }
+                    }
+                    button(if (box.steps.isEmpty()) "Pick ways" else "Change these ways", true, mark = "choose$i") { pickSteps(box) }
+                    if (boxes.size > 1) button("Remove this group", mark = "remove$i") {
                         boxes.remove(box)
                         render()
                     }
                 }, 14)
             }
-            button("Add another box (for and / or mixes)", top = 14, mark = "addbox") {
+            add(act.words("Only for mixes, like (PIN or thumbprint) and math:", 14f, Look.DIM), 18)
+            button("Add another group", top = 6, mark = "addbox") {
                 val first = boxes[0]
-                // A second box only changes something as a mix: (a or b) and (c or d), or (a and b) or (c and d).
+                // A second group only changes something as a mix: (a or b) and (c or d), or (a and b) or (c and d).
                 if (boxes.size == 1) every = !first.all
                 val box = Box(first.all, emptyList())
                 boxes.add(box)
@@ -94,8 +109,8 @@ class Editor(private val act: Activity, private val app: String, private val nam
             }
             setup(r.steps)
             if (problem.isNotEmpty()) add(act.words(problem, 15f, Look.BAD), 14)
-            button(if (own || app in store.apps) "Save" else "Lock $name", true, 18, "save") { save() }
-            button("Cancel", mark = "cancel") { done() }
+            button(if (own || app in store.apps) "Save" else "Save and lock $name", true, 18, "save") { save() }
+            button("Cancel (change nothing)", mark = "cancel") { done() }
         }
         val y = view.scrollY
         view.removeAllViews()
@@ -107,12 +122,12 @@ class Editor(private val act: Activity, private val app: String, private val nam
         fun note(s: String) = add(act.words(s, 15f, Look.DIM), 14)
         if (Step.SENTENCE in steps) {
             val s = store.sentence
-            note(if (s.isBlank()) "Your sentence: not set yet." else "Your sentence: \"$s\"")
+            note(if (s.isBlank()) "Your sentence (same for every app): not set yet." else "Your sentence (same for every app): \"$s\"")
             button(if (s.isBlank()) "Set my sentence" else "Change my sentence", top = 8) { askSentence() }
         }
         if (Step.CODE in steps) {
             val saved = store.code.isNotEmpty() && act.has(Manifest.permission.CAMERA)
-            note(if (saved) "Code saved." else "Point the camera at any barcode or QR code in another room, for example on a box.")
+            note(if (saved) "Code saved (same for every app)." else "Point the camera at any barcode or QR code in another room, for example on a box.")
             button(if (saved) "Save a different code" else "Save a code", top = 8) { saveCode() }
         }
         if (Step.STEPS in steps) {
@@ -133,8 +148,8 @@ class Editor(private val act: Activity, private val app: String, private val nam
         val on = BooleanArray(all.size) { all[it] in box.steps }
         dialog?.dismiss()
         dialog = AlertDialog.Builder(act)
-            .setTitle("Ways in this box")
-            .setMultiChoiceItems(all.map { it.title }.toTypedArray(), on) { _, i, v -> on[i] = v }
+            .setTitle("Tick the ways you want")
+            .setMultiChoiceItems(all.map { "${it.title}\n${it.hint}" }.toTypedArray(), on) { _, i, v -> on[i] = v }
             .setPositiveButton("Done") { _, _ ->
                 box.steps = all.filterIndexed { i, _ -> on[i] }
                 if (box.steps.isEmpty() && boxes.size > 1) boxes.remove(box)

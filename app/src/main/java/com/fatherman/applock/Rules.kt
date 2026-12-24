@@ -1,19 +1,19 @@
 package com.fatherman.applock
 
 /** One way of proving you mean it. */
-enum class Step(val title: String) {
-    PIN("App PIN"),
-    THUMB("Thumbprint"),
-    PHONE("Phone lock"),
-    SENTENCE("Type my sentence"),
-    MATH("Math problems"),
-    WAIT("Wait 30 seconds"),
-    WHY("Say why"),
-    MINUTES("Pick how many minutes"),
-    MEMORY("Memory game"),
-    STEPS("Walk 30 steps"),
-    CODE("Scan my saved code"),
-    LETTERS("Copy random letters");
+enum class Step(val title: String, val hint: String) {
+    PIN("App PIN", "Type your 4-digit PIN, then press OK"),
+    THUMB("Thumbprint", "Touch the fingerprint sensor"),
+    PHONE("Phone lock", "Your screen lock. Android's box may show App Lock"),
+    SENTENCE("Type my sentence", "Type your own sentence exactly"),
+    MATH("Math problems", "Solve 3 problems"),
+    WAIT("Wait 30 seconds", "Sit through a countdown"),
+    WHY("Say why", "Write why you are opening it"),
+    MINUTES("Pick how many minutes", "Choose how long it stays open"),
+    MEMORY("Memory game", "Tap the squares that lit up"),
+    STEPS("Walk 30 steps", "Get up and walk"),
+    CODE("Scan my saved code", "Go to a code you saved and scan it"),
+    LETTERS("Copy random letters", "Type 16 random letters");
 }
 
 /** A box of ways: all of them, or any one. */

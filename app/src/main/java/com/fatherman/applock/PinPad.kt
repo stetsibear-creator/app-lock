@@ -11,7 +11,7 @@ import com.fatherman.applock.Look.box
 import com.fatherman.applock.Look.dp
 import com.fatherman.applock.Look.words
 
-/** Four dots over a number pad. Calls [onPin] when four digits are in. */
+/** Four dots over a number pad. Calls [onPin] when four digits are in and OK is pressed. */
 class PinPad(ctx: Context, private val onPin: (String) -> Unit) : LinearLayout(ctx) {
     private var typed = ""
     private val dots: List<TextView>
@@ -26,14 +26,14 @@ class PinPad(ctx: Context, private val onPin: (String) -> Unit) : LinearLayout(c
             }
         }
         add(row)
-        listOf("123", "456", "789", " 0<").forEachIndexed { i, line ->
+        listOf("123", "456", "789", "<0=").forEachIndexed { i, line ->
             val r = LinearLayout(ctx).apply { gravity = Gravity.CENTER }
             for (c in line) {
-                val key = ctx.words(if (c == '<') "\u232B" else c.toString(), 26f)
+                val key = ctx.words(when (c) { '<' -> "\u232B"; '=' -> "OK"; else -> c.toString() }, 26f, if (c == '=') Look.BG else Look.TEXT)
                 key.gravity = Gravity.CENTER
                 if (c != ' ') {
-                    key.background = ctx.box(Look.RAISED, 36)
-                    key.contentDescription = if (c == '<') "Delete" else c.toString()
+                    key.background = ctx.box(if (c == '=') Look.ACCENT else Look.RAISED, 36)
+                    key.contentDescription = when (c) { '<' -> "Delete"; '=' -> "OK"; else -> c.toString() }
                     TestHooks.mark(key, "key$c")
                     key.setOnClickListener {
                         it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -56,6 +56,7 @@ class PinPad(ctx: Context, private val onPin: (String) -> Unit) : LinearLayout(c
         when (code) {
             in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> press('0' + (code - KeyEvent.KEYCODE_0))
             KeyEvent.KEYCODE_DEL -> press('<')
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> press('=')
             else -> return false
         }
         return true
@@ -63,13 +64,15 @@ class PinPad(ctx: Context, private val onPin: (String) -> Unit) : LinearLayout(c
 
     private fun press(c: Char) {
         if (!isEnabled) return
+        if (c == '=') {
+            if (typed.length < 4) return
+            val pin = typed
+            clear()
+            onPin(pin)
+            return
+        }
         if (c == '<') typed = typed.dropLast(1) else if (typed.length < 4) typed += c
         draw()
-        if (typed.length == 4) {
-            val pin = typed
-            // Lets the last dot show before the answer.
-            postDelayed({ if (typed == pin) { clear(); onPin(pin) } }, 90)
-        }
     }
 
     private fun draw() = dots.forEachIndexed { i, d ->

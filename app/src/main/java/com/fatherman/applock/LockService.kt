@@ -20,7 +20,6 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.TextView
 
 /**
@@ -273,10 +272,6 @@ class LockService : AccessibilityService() {
         coveredAt = now
         val v = FrameLayout(this)
         v.setBackgroundColor(Look.BG)
-        val icon = ImageView(this)
-        icon.setImageResource(R.drawable.ic_lock)
-        val size = (120 * resources.displayMetrics.density).toInt()
-        v.addView(icon, FrameLayout.LayoutParams(size, size, Gravity.CENTER))
         try {
             getSystemService(WindowManager::class.java).addView(v, overlay())
             cover = v

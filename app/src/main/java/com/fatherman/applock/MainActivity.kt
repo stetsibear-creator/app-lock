@@ -56,12 +56,13 @@ class MainActivity : Activity() {
         head.setPadding(0, dp(18), 0, dp(6))
         head.add(top)
         head.add(words("Apps to lock", 20f, bold = true), 24)
+        head.add(words("Tap an app to choose how it opens. Tap \u2606 to keep it at the top.", 14f, Look.DIM), 4)
         val search = EditText(this)
         search.hint = "Search"
         search.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         search.setTextColor(Look.TEXT)
         search.setHintTextColor(Look.DIM)
-        search.background = box(Look.SURFACE, 14, 0xFF4A5488.toInt())
+        search.background = box(Look.SURFACE, 14, Look.EDGE)
         search.setPadding(dp(16), dp(12), dp(16), dp(12))
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -178,10 +179,10 @@ class MainActivity : Activity() {
         }, 16)
 
         if (store.hasPin) top.add(panel {
-            add(words("Lock an app again", 18f, bold = true))
+            add(words("When apps lock again (all apps)", 18f, bold = true))
             val r = LinearLayout(context)
             val now = store.relockMs
-            for ((ms, s) in listOf(0L to "When I leave", 60_000L to "After 1 min", 300_000L to "After 5 min")) {
+            for ((ms, s) in listOf(0L to "Right away", 60_000L to "After 1 min", 300_000L to "After 5 min")) {
                 val b = pill(s, ms == now) {
                     store.relockMs = ms
                     Session.load(this@MainActivity)
@@ -193,7 +194,7 @@ class MainActivity : Activity() {
             }
             add(r, 12)
             add(words("Turning the screen off always locks everything.", 14f, Look.DIM), 10)
-            val own = pill("What opens App Lock itself") { edit(packageName, "App Lock") }
+            val own = pill("How to open App Lock itself") { edit(packageName, "App Lock") }
             TestHooks.mark(own, "own")
             add(own, 14)
             add(pill("Change PIN") { choosePin() }, 10)
@@ -207,7 +208,7 @@ class MainActivity : Activity() {
         col.gravity = Gravity.CENTER_HORIZONTAL
         col.setPadding(dp(16), dp(24), dp(16), dp(24))
         col.background = box(Look.SURFACE, 24)
-        col.add(words(if (first == null) "Choose a 4-digit PIN" else "Type it again", 20f, bold = true).also { it.gravity = Gravity.CENTER })
+        col.add(words(if (first == null) "Choose a 4-digit PIN, then press OK" else "Type it again, then press OK", 20f, bold = true).also { it.gravity = Gravity.CENTER })
         if (note != null) col.add(words(note, 15f, Look.BAD).also { it.gravity = Gravity.CENTER }, 6)
         val pad = PinPad(this) {
             when (first) {
@@ -243,11 +244,23 @@ class MainActivity : Activity() {
             .filter { it.packageName !in never }
             .distinctBy { it.packageName }
             .map { Entry(it.packageName, it.applicationInfo.loadLabel(pm).toString(), it.applicationInfo.loadIcon(pm)) }
-            .sortedWith(compareBy({ it.pkg !in locked }, { it.name.lowercase() }))
         runOnUiThread {
-            all = found
+            all = ordered(found, locked)
             refilter()
         }
+    }
+
+    /** Pinned apps first, then locked ones, then by name. */
+    private fun ordered(apps: List<Entry>, locked: Set<String> = store.apps): List<Entry> {
+        val pinned = store.pinned
+        return apps.sortedWith(compareBy({ it.pkg !in pinned }, { it.pkg !in locked }, { it.name.lowercase() }))
+    }
+
+    private fun pin(e: Entry) {
+        val now = store.pinned
+        store.pinned = if (e.pkg in now) now - e.pkg else now + e.pkg
+        all = ordered(all)
+        refilter()
     }
 
     private fun refilter() {
@@ -282,6 +295,7 @@ class MainActivity : Activity() {
                 addView(text, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also {
                     it.marginStart = dp(14)
                 })
+                addView(words("", 24f).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(48), dp(48)))
                 addView(Switch(context).apply { isFocusable = false })
             }
             val e = shown[i]
@@ -292,7 +306,13 @@ class MainActivity : Activity() {
             val how = text.getChildAt(1) as TextView
             how.text = if (locked) store.rule(e.pkg).words() else ""
             how.visibility = if (locked) View.VISIBLE else View.GONE
-            val switch = row.getChildAt(2) as Switch
+            val star = row.getChildAt(2) as TextView
+            val up = e.pkg in store.pinned
+            star.text = if (up) "\u2605" else "\u2606"
+            star.setTextColor(if (up) Look.TEXT else Look.DIM)
+            star.contentDescription = if (up) "Unpin ${e.name}" else "Pin ${e.name} to the top"
+            star.setOnClickListener { pin(e) }
+            val switch = row.getChildAt(3) as Switch
             switch.isChecked = locked
             switch.setOnClickListener { toggle(e) }
             row.setOnClickListener { edit(e.pkg, e.name) }

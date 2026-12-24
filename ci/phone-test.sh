@@ -22,6 +22,7 @@ pin() {
     if [ $c = 0 ]; then x=540; y=$((y0+675)); else n=$((c-1)); x=$((295+(n%3)*243)); y=$((y0+(n/3)*225)); fi
     cmd="$cmd input tap $x $y;"
   done
+  cmd="$cmd input tap 781 $((y0+675));"
   sleep 1.5; adb shell "$cmd"
 }
 adb root >/dev/null; adb wait-for-device; sleep 2
@@ -120,7 +121,7 @@ set_app --es apps $A >/dev/null
 # Every way to unlock, and the and/or mixes
 note() { adb logcat -d -s AppLockTest | grep -F "$1|" | tail -1 | sed "s/.*$1|//" | tr -d '\r'; }
 tapm() { adb shell input tap $(note "at|$1"); sleep 1.2; }
-keys() { for k in $(echo "$1" | grep -o .); do tapm "key$k"; done; }
+keys() { for k in $(echo "$1" | grep -o .); do tapm "key$k"; done; tapm key=; }
 type_in() { adb shell input text "$1"; sleep 1.5; }
 # Settings' search is its own app, so it is closed too: one miss must not spill into the next checks.
 rule() { home; adb shell am force-stop com.google.android.settings.intelligence; adb shell am force-stop $A; set_app --es for $A --es rule "$1" >/dev/null; start $A; ok "lock screen shows for $1" LOCK "$(until_front LOCK 8)"; sleep 2; }
@@ -193,12 +194,12 @@ tapt() {
   [ -n "$xy" ] && adb shell input tap $xy || say "not on screen: $1"; sleep 2
 }
 set_app >/dev/null; home; start $ME; until_front LOCK 8 >/dev/null; sleep 2; keys 2468; until_front SETTINGS 6 >/dev/null; sleep 2
-tapm own; shot 40-editor; tapt "Add another box (for and / or mixes)"; shot 41-pick; tapt "Math problems"; tapt Done; shot 42-two-boxes
+tapm own; shot 40-editor; tapt "Add another group"; shot 41-pick; tapt "Math problems"; tapt Done; shot 42-two-boxes
 tapt Save; sleep 1; shot 43-saved
 ok "picked ways are saved" yes "$(set_app | grep -q 'own=all/any:PIN,THUMB/any:MATH' && echo yes || echo no)"
 if [ $B = com.google.android.deskclock ]; then
   set_app --es for $ME --es rule any/any:PIN >/dev/null
-  tapt Clock; shot 44-new-app; tapt "Lock Clock"; sleep 1; shot 45-locked-list; home
+  tapt Clock; shot 44-new-app; tapt "Save and lock Clock"; sleep 1; shot 45-locked-list; home
   start $B; ok "an app locked from the list asks" LOCK "$(until_front LOCK 8)"; home
 fi
 set_app --es apps $A >/dev/null; service

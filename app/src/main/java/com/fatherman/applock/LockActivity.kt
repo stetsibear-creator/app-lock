@@ -3,9 +3,9 @@ package com.fatherman.applock
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import android.hardware.biometrics.BiometricPrompt
+import android.hardware.fingerprint.FingerprintManager
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.PowerManager
@@ -67,6 +67,7 @@ class LockActivity : Activity() {
         val only = rule.steps.singleOrNull()
         when {
             quick() && Step.PIN in rule.steps -> showPin()
+            quick() && Step.THUMB in rule.steps -> showThumb()
             only != null && only != Step.THUMB && only != Step.PHONE -> go(only)
             else -> showList()
         }
@@ -79,6 +80,9 @@ class LockActivity : Activity() {
     /** The top of every screen here: the app and what is being asked. */
     private fun page(build: LinearLayout.() -> Unit) {
         closeChallenge()
+        stopAsking()
+        pad = null
+        message = null
         val own = app == packageName
         val info = try {
             packageManager.getApplicationInfo(app, 0)
@@ -118,7 +122,7 @@ class LockActivity : Activity() {
     private fun showPin() {
         current = Step.PIN
         page {
-            val m = words("Enter your PIN", 15f, Look.DIM)
+            val m = words(if (quick() && Step.THUMB in rule.steps) "Type your PIN and press OK, or use your thumb" else "Type your PIN and press OK", 15f, Look.DIM)
             m.gravity = Gravity.CENTER
             message = m
             add(m, 6)
@@ -136,6 +140,23 @@ class LockActivity : Activity() {
             button("Don't open it", false, top) { leave() }
         }
         showWait()
+    }
+
+    private fun showThumb() {
+        current = Step.THUMB
+        page {
+            val m = words("Touch the fingerprint sensor", 16f, Look.DIM)
+            m.gravity = Gravity.CENTER
+            message = m
+            add(m, 8)
+            button("Try thumbprint again", false, 26) { ask(Step.THUMB) }
+            if (quick()) for (s in rule.steps.filter { it != Step.THUMB }) {
+                button(label(s), false, 12) { ask(s) }
+            } else if (rule.steps.size > 1) {
+                button("Back to the list", false, 12) { showList() }
+            }
+            button("Don't open it", false, 12) { leave() }
+        }
     }
 
     private fun showList() {
@@ -163,7 +184,11 @@ class LockActivity : Activity() {
     private fun go(step: Step) {
         when (step) {
             Step.PIN -> showPin()
-            Step.THUMB, Step.PHONE -> ask(step)
+            Step.THUMB -> {
+                showThumb()
+                ask(step)
+            }
+            Step.PHONE -> ask(step)
             else -> {
                 current = step
                 // Posted, so a screen is never taken down from inside its own text or touch handling.
@@ -212,12 +237,10 @@ class LockActivity : Activity() {
         autoAsk()
     }
 
-    /** Brings up the thumbprint or phone lock box by itself when that is a quick way in. */
+    /** Starts listening for a thumb by itself. The phone lock box only comes when asked for. */
     private fun autoAsk() {
         if (asked) return
-        val only = rule.steps.singleOrNull()
-        val s = if (quick() || only != null) rule.steps.firstOrNull { it == Step.THUMB || it == Step.PHONE } else null
-        if (s != null) ask(s)
+        if (Step.THUMB in rule.steps && (quick() || rule.steps.size == 1)) ask(Step.THUMB)
     }
 
     override fun onStop() {
@@ -241,21 +264,46 @@ class LockActivity : Activity() {
         stopAsking()
         val c = CancellationSignal()
         cancel = c
-        val box = BiometricPrompt.Builder(this)
+        if (step == Step.THUMB) return listen(c)
+        // Android draws this box itself, and may put this app's name and icon on it.
+        BiometricPrompt.Builder(this)
             .setTitle("Unlock")
-            .setSubtitle(if (app == packageName) "App Lock settings" else appName())
+            .setSubtitle(if (app == packageName) "Settings" else appName())
             .setConfirmationRequired(false)
-        if (step == Step.THUMB) {
-            box.setAllowedAuthenticators(BIOMETRIC_STRONG).setNegativeButton("Cancel", mainExecutor) { _, _ -> }
-        } else box.setAllowedAuthenticators(DEVICE_CREDENTIAL)
-        box.build().authenticate(c, mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) {
+            .setAllowedAuthenticators(DEVICE_CREDENTIAL)
+            .build()
+            .authenticate(c, mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) {
+                    if (cancel === c) {
+                        cancel = null
+                        complete(step)
+                    }
+                }
+            })
+    }
+
+    /** Thumbprint with no pop-up box, so nothing on screen says which app is doing the locking. */
+    @Suppress("DEPRECATION")
+    private fun listen(c: CancellationSignal) {
+        val reader = getSystemService(FingerprintManager::class.java) ?: return
+        reader.authenticate(null, c, 0, object : FingerprintManager.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(r: FingerprintManager.AuthenticationResult) {
                 if (cancel === c) {
                     cancel = null
-                    complete(step)
+                    complete(Step.THUMB)
                 }
             }
-        })
+
+            override fun onAuthenticationFailed() {
+                if (cancel === c) say("Not recognized. Try again.", Look.BAD)
+            }
+
+            override fun onAuthenticationError(code: Int, text: CharSequence) {
+                if (cancel !== c) return
+                cancel = null
+                if (code != FingerprintManager.FINGERPRINT_ERROR_CANCELED) say(text.toString(), Look.BAD)
+            }
+        }, null)
     }
 
     private fun appName() = try {
@@ -301,7 +349,7 @@ class LockActivity : Activity() {
             say("5 wrong PINs. Wait ${(left + 999) / 1000} seconds.", Look.BAD)
             message?.removeCallbacks(tick)
             message?.postDelayed(tick, 500)
-        } else if (wasWaiting) say("Enter your PIN", Look.DIM)
+        } else if (wasWaiting) say("Type your PIN and press OK", Look.DIM)
     }
 
     private fun unlock() {

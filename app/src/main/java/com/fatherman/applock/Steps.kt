@@ -68,7 +68,7 @@ fun typingBox(ctx: Context, onText: (String) -> Unit): EditText {
     e.setOnDragListener { _, _ -> true }
     e.setTextColor(Look.TEXT)
     e.textSize = 18f
-    e.background = ctx.box(Look.SURFACE, 14, 0xFF4A5488.toInt())
+    e.background = ctx.box(Look.SURFACE, 14, Look.EDGE)
     e.setPadding(ctx.dp(14), ctx.dp(12), ctx.dp(14), ctx.dp(12))
     e.addTextChangedListener(object : TextWatcher {
         private var before = ""

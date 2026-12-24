@@ -16,6 +16,11 @@ class Store(ctx: Context) {
         get() = p.getLong("relock", 0)
         set(v) = p.edit().putLong("relock", v).apply()
 
+    /** Apps kept at the top of the list. */
+    var pinned: Set<String>
+        get() = p.getStringSet("pinned", emptySet())!!.toSet()
+        set(v) = p.edit().putStringSet("pinned", v).apply()
+
     /** What it takes to open [app]. App Lock's own screen uses its package name. */
     fun rule(app: String): Rule {
         val saved = p.getString("rule:$app", null)
