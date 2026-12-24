@@ -34,6 +34,7 @@ class PinPad(ctx: Context, private val onPin: (String) -> Unit) : LinearLayout(c
                 if (c != ' ') {
                     key.background = ctx.box(Look.RAISED, 36)
                     key.contentDescription = if (c == '<') "Delete" else c.toString()
+                    TestHooks.mark(key, "key$c")
                     key.setOnClickListener {
                         it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                         press(c)

@@ -15,6 +15,23 @@ class Store(ctx: Context) {
         get() = p.getLong("relock", 0)
         set(v) = p.edit().putLong("relock", v).apply()
 
+    /** What it takes to open [app]. App Lock's own screen uses its package name. */
+    fun rule(app: String) = Rule.load(p.getString("rule:$app", null))
+
+    fun setRule(app: String, rule: Rule) = p.edit().putString("rule:$app", rule.save()).putString("last", rule.save()).apply()
+
+    /** The rule saved last, offered for the next app. */
+    val lastRule get() = Rule.load(p.getString("last", null))
+
+    var sentence: String
+        get() = p.getString("sentence", "")!!
+        set(v) = p.edit().putString("sentence", v).apply()
+
+    /** The barcode or QR code he saved. */
+    var code: String
+        get() = p.getString("code", "")!!
+        set(v) = p.edit().putString("code", v).apply()
+
     val hasPin get() = p.contains("pin")
 
     fun setPin(pin: String) = p.edit().putString("pin", PinHash.make(pin)).apply()

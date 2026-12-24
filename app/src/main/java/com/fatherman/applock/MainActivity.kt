@@ -40,6 +40,7 @@ class MainActivity : Activity() {
     private var shown = listOf<Entry>()
     private var filter = ""
     private var dialog: AlertDialog? = null
+    private var editor: Editor? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -87,6 +88,7 @@ class MainActivity : Activity() {
         super.onResume()
         // Otherwise the lock could be switched off without passing it.
         if (store.hasPin && store.apps.isNotEmpty() && Session.now() > Session.settingsOpenUntil) {
+            closeEditor()
             list.visibility = View.INVISIBLE
             startActivity(LockActivity.intent(this, packageName))
             return
@@ -94,6 +96,35 @@ class MainActivity : Activity() {
         Session.settingsOpenUntil = Long.MAX_VALUE
         list.visibility = View.VISIBLE
         draw()
+        editor?.render()
+    }
+
+    private fun edit(app: String, name: String) {
+        if (!store.hasPin) return choosePin()
+        dialog?.dismiss()
+        val e = Editor(this, app, name) { closeEditor() }
+        editor = e
+        setContentView(e.view)
+    }
+
+    private fun closeEditor() {
+        val e = editor ?: return
+        editor = null
+        e.close()
+        setContentView(list)
+        Session.load(this)
+        draw()
+        rows.notifyDataSetChanged()
+    }
+
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(code, permissions, results)
+        editor?.render()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (editor != null) closeEditor() else @Suppress("DEPRECATION") super.onBackPressed()
     }
 
     override fun onStop() {
@@ -105,6 +136,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         super.onDestroy()
         dialog?.dismiss()
+        editor?.close()
     }
 
     private fun serviceOn(): Boolean {
@@ -128,7 +160,7 @@ class MainActivity : Activity() {
 
         if (!store.hasPin) top.add(panel {
             add(words("1. Choose a 4-digit PIN", 18f, bold = true))
-            add(words("It always works, even if your thumbprint or phone lock can't be used.", 15f, Look.DIM), 4)
+            add(words("It is asked instead whenever a way you picked can't be used on this phone.", 15f, Look.DIM), 4)
             add(pill("Choose PIN", true) { choosePin() }, 12)
         }, 16)
         if (!on) top.add(panel {
@@ -157,7 +189,10 @@ class MainActivity : Activity() {
             }
             add(r, 12)
             add(words("Turning the screen off always locks everything.", 14f, Look.DIM), 10)
-            add(pill("Change PIN") { choosePin() }, 14)
+            val own = pill("What opens App Lock itself") { edit(packageName, "App Lock") }
+            TestHooks.mark(own, "own")
+            add(own, 14)
+            add(pill("Change PIN") { choosePin() }, 10)
         }, 16)
     }
 
@@ -216,10 +251,11 @@ class MainActivity : Activity() {
         rows.notifyDataSetChanged()
     }
 
+    /** The switch: off unlocks for good, on asks how it should open. */
     private fun toggle(e: Entry) {
-        if (!store.hasPin) return choosePin()
         val now = store.apps
-        store.apps = if (e.pkg in now) now - e.pkg else now + e.pkg
+        if (e.pkg !in now) return edit(e.pkg, e.name)
+        store.apps = now - e.pkg
         Session.load(this)
         draw()
         rows.notifyDataSetChanged()
@@ -235,19 +271,27 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(64)
                 addView(ImageView(context), LinearLayout.LayoutParams(dp(40), dp(40)))
-                addView(words("", 17f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also {
+                val text = LinearLayout(context)
+                text.orientation = LinearLayout.VERTICAL
+                text.addView(words("", 17f))
+                text.addView(words("", 13f, Look.DIM))
+                addView(text, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also {
                     it.marginStart = dp(14)
                 })
-                addView(Switch(context).apply {
-                    isClickable = false
-                    isFocusable = false
-                })
+                addView(Switch(context).apply { isFocusable = false })
             }
             val e = shown[i]
             (row.getChildAt(0) as ImageView).setImageDrawable(e.icon)
-            (row.getChildAt(1) as TextView).text = e.name
-            (row.getChildAt(2) as Switch).isChecked = e.pkg in store.apps
-            row.setOnClickListener { toggle(e) }
+            val locked = e.pkg in store.apps
+            val text = row.getChildAt(1) as LinearLayout
+            (text.getChildAt(0) as TextView).text = e.name
+            val how = text.getChildAt(1) as TextView
+            how.text = if (locked) store.rule(e.pkg).words() else ""
+            how.visibility = if (locked) View.VISIBLE else View.GONE
+            val switch = row.getChildAt(2) as Switch
+            switch.isChecked = locked
+            switch.setOnClickListener { toggle(e) }
+            row.setOnClickListener { edit(e.pkg, e.name) }
             return row
         }
     }

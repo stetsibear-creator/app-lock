@@ -199,6 +199,20 @@ class LockService : AccessibilityService() {
     fun unlocked() {
         patch(emptyList())
         uncover()
+        watchClock()
+    }
+
+    private val timeUp = Runnable {
+        check()
+        watchClock()
+    }
+
+    /** Wakes up when a picked number of minutes runs out. */
+    private fun watchClock() {
+        main.removeCallbacks(timeUp)
+        val now = Session.now()
+        val end = Session.gate.nextEnd(now) ?: return
+        main.postDelayed(timeUp, end - now + 100)
     }
 
     private fun patch(over: List<AccessibilityWindowInfo>) {
@@ -221,7 +235,7 @@ class LockService : AccessibilityService() {
                 continue
             }
             val t = TextView(this)
-            t.text = "Locked\n\nTap to use your thumbprint or phone lock, or close this app and open it full screen."
+            t.text = "Locked\n\nFinish the App Lock screen, or close this app and open it full screen."
             t.setTextColor(Look.TEXT)
             t.textSize = 16f
             t.gravity = Gravity.CENTER

@@ -3,13 +3,17 @@ package com.fatherman.applock
 /** Decides which apps are open right now and when they lock again. No Android code, so it can be tested alone. */
 class Gate(var locked: Set<String> = emptySet(), var relockMs: Long = 0) {
 
-    private class Pass(val givenAt: Long, var seen: Boolean = false, var leftAt: Long? = null)
+    private class Pass(val givenAt: Long, val until: Long, var seen: Boolean = false, var leftAt: Long? = null)
 
     private val passes = HashMap<String, Pass>()
 
-    fun unlock(pkg: String, now: Long) {
-        passes[pkg] = Pass(now)
+    /** [until] ends the pass at that moment even while the app is in use. */
+    fun unlock(pkg: String, now: Long, until: Long = Long.MAX_VALUE) {
+        passes[pkg] = Pass(now, until)
     }
+
+    /** The next moment a timed pass runs out. */
+    fun nextEnd(now: Long): Long? = passes.values.map { it.until }.filter { it != Long.MAX_VALUE && it > now }.minOrNull()
 
     fun lockAll() = passes.clear()
 
@@ -34,7 +38,7 @@ class Gate(var locked: Set<String> = emptySet(), var relockMs: Long = 0) {
         }
     }
 
-    private fun Pass.over(now: Long) = leftAt.let { it != null && now - it > maxOf(relockMs, BLINK_MS) }
+    private fun Pass.over(now: Long) = now >= until || leftAt.let { it != null && now - it > maxOf(relockMs, BLINK_MS) }
 
     fun blocked(pkg: String, now: Long) = pkg in locked && passes[pkg]?.over(now) != false
 

@@ -111,6 +111,86 @@ tapY; ok "icon tap is locked" LOCK "$(until_front LOCK 10)"; pin 2468; sleep 8; 
 adb shell "screenrecord --time-limit 9 --size 540x1200 /sdcard/icon.mp4" & REC=$!
 sleep 4; tapY; ok "icon tap locks again" LOCK "$(until_front LOCK 10)"; wait $REC; adb pull /sdcard/icon.mp4 out/ >/dev/null; home
 set_app --es apps $A >/dev/null
+# Every way to unlock, and the and/or mixes
+note() { adb logcat -d -s AppLockTest | grep -F "$1|" | tail -1 | sed "s/.*$1|//" | tr -d '\r'; }
+tapm() { adb shell input tap $(note "at|$1"); sleep 1.2; }
+keys() { for k in $(echo "$1" | grep -o .); do tapm "key$k"; done; }
+type_in() { adb shell input text "$1"; sleep 1.5; }
+rule() { home; adb shell am force-stop $A; set_app --es for $A --es rule "$1" >/dev/null; start $A; until_front LOCK 8 >/dev/null; sleep 2; }
+adb shell settings put secure show_ime_with_hard_keyboard 1
+set_app --es pin 2468 --es apps $A --es sentence I_am_about_to_doomscroll --es code QR_CODE:kitchen >/dev/null
+
+rule all/any:MATH/any:WAIT; shot 20-list
+tapm "Math problems"; shot 21-math
+ans=$(note math); for k in $(echo $((ans+1)) | grep -o .); do tapm "math$k"; done; tapm math=
+ok "a wrong sum does not count" LOCK "$(front)"
+for _ in 1 2 3; do ans=$(note math); for k in $(echo $ans | grep -o .); do tapm "math$k"; done; tapm math=; done
+sleep 1; shot 22-half-done; ok "math alone is not enough for math AND wait" LOCK "$(front)"
+tapm "Wait 30 seconds"; sleep 10; shot 23-wait; ok "still locked part way through the wait" LOCK "$(front)"
+ok "math and the wait open it" A "$(until_front A 30)"
+
+rule all/all:SENTENCE,LETTERS,WHY
+tapm "Type my sentence"; sleep 1; tapm box; shot 24-sentence
+type_in "I%sam%sabout%sto%sdoomscrol"
+adb shell input keycombination 113 29; adb shell input keycombination 113 31; adb shell input keyevent KEYCODE_MOVE_END
+for _ in $(seq 30); do printf 'input keyevent DEL; '; done | adb shell
+adb shell input keycombination 113 50; sleep 1; type_in l; shot 25-after-paste
+ok "pasting the sentence is refused" LOCK "$(front)"
+for _ in $(seq 30); do printf 'input keyevent DEL; '; done | adb shell
+type_in "I%sam%sabout%sto%sdoomscroll"; shot 26-sentence-done
+ok "typing the sentence is one of three" LOCK "$(front)"
+tapm "Copy random letters"; sleep 1; tapm box; shot 27-letters; type_in "$(note letters)"
+tapm "Say why"; sleep 1; tapm box; type_in "because%sI%sam%sbored%stonight"; shot 28-why; tapm "That's why"
+ok "sentence, letters and a reason open it" A "$(until_front A 8)"
+
+rule any/any:MINUTES; shot 29-minutes; tapm "1 minute"
+ok "picking minutes opens it" A "$(until_front A 6)"; sleep 35; ok "open during the minute" A "$(front)"
+ok "locks when the minute is up, still in use" LOCK "$(until_front LOCK 45)"
+
+rule any/any:MEMORY; sleep 4; shot 30-memory
+set -- $(note tiles); for i in $(seq 0 15); do case " $* " in *" $i "*) ;; *) tapm "tile$i"; break;; esac; done
+ok "a wrong square does not open it" LOCK "$(front)"; sleep 6
+for i in $(note tiles); do tapm "tile$i"; done
+ok "memory game opens it" A "$(until_front A 6)"
+
+adb shell pm grant $ME android.permission.ACTIVITY_RECOGNITION
+rule any/any:STEPS; set_app --ei walk 12 >/dev/null; sleep 1; shot 31-walk
+ok "12 steps are not enough" LOCK "$(front)"
+set_app --ei walk 18 >/dev/null; ok "30 steps open it" A "$(until_front A 6)"
+
+adb shell pm grant $ME android.permission.CAMERA
+rule any/any:CODE; sleep 3; shot 32-scan
+ok "camera runs on the lock screen" yes "$(adb logcat -d -s AppLock | grep -q 'camera picture' && echo yes || echo no)"
+set_app --es scan QR_CODE:other >/dev/null; sleep 2; ok "another code does not open it" LOCK "$(front)"
+set_app --es scan QR_CODE:kitchen >/dev/null; ok "the saved code opens it" A "$(until_front A 6)"
+
+rule any/any:THUMB; shot 33-no-thumbprint; keys 2468
+ok "no thumbprint set up, so the PIN opens it" A "$(until_front A 6)"
+
+adb shell locksettings set-pin 1357 >/dev/null
+rule all/all:PIN,PHONE; tapm "App PIN"; keys 2468; sleep 1; ok "PIN alone is not enough for PIN and phone lock" LOCK "$(front)"
+tapm "Use phone lock"; sleep 2; shot 34-phone-step; adb shell input text 1357; adb shell input keyevent ENTER
+ok "PIN and phone lock open it" A "$(until_front A 8)"; home
+adb shell locksettings clear --old 1357 >/dev/null
+set_app --es for $A --es rule any/any:PIN >/dev/null
+
+# Picking the ways by hand
+tapt() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml out/ui.xml >/dev/null 2>&1
+  local xy=$(python3 ci/find-text.py out/ui.xml "$1")
+  [ -n "$xy" ] && adb shell input tap $xy || say "not on screen: $1"; sleep 2
+}
+set_app >/dev/null; home; start $ME; until_front LOCK 8 >/dev/null; sleep 2; keys 2468; until_front SETTINGS 6 >/dev/null; sleep 2
+tapm own; shot 40-editor; tapt "Add another box (for and / or mixes)"; shot 41-pick; tapt "Math problems"; tapt Done; shot 42-two-boxes
+tapt Save; sleep 1; shot 43-saved
+ok "picked ways are saved" yes "$(set_app | grep -q 'own=all/any:PIN,THUMB,PHONE/any:MATH' && echo yes || echo no)"
+if [ $B = com.google.android.deskclock ]; then
+  set_app --es for $ME --es rule any/any:PIN >/dev/null
+  adb shell input swipe 500 1900 500 500 300; sleep 2; tapt Clock; shot 44-new-app; tapt "Lock Clock"; sleep 1; shot 45-locked-list; home
+  start $B; ok "an app locked from the list asks" LOCK "$(until_front LOCK 8)"; home
+fi
+set_app --es apps $A >/dev/null; service
+
 # Split screen: both apps side by side, one of them locked
 tid() { adb shell am stack list | grep "$1/" | grep -oE 'taskId=[0-9]+' | head -1 | cut -d= -f2; }
 start $A; until_front LOCK 8 >/dev/null; pin 2468; until_front A 6 >/dev/null; sleep 2; home

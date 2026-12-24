@@ -3,7 +3,6 @@ package com.fatherman.applock
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import android.hardware.biometrics.BiometricPrompt
@@ -15,9 +14,11 @@ import android.view.KeyEvent
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.view.inputmethod.InputMethodManager
 import android.widget.TextView
 import com.fatherman.applock.Look.add
 import com.fatherman.applock.Look.dp
+import com.fatherman.applock.Look.panel
 import com.fatherman.applock.Look.pill
 import com.fatherman.applock.Look.words
 
@@ -26,10 +27,13 @@ class LockActivity : Activity() {
     private var app = ""
     private var asked = false
     private var cancel: CancellationSignal? = null
-    private lateinit var pad: PinPad
-    private lateinit var message: TextView
-
-    private val allowed = BIOMETRIC_STRONG or DEVICE_CREDENTIAL
+    private var pad: PinPad? = null
+    private var message: TextView? = null
+    private var rule = Rule.DEFAULT
+    private val finished = HashSet<Step>()
+    private var minutes: Int? = null
+    private var current: Step? = null
+    private var challenge: Challenge? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -51,16 +55,36 @@ class LockActivity : Activity() {
 
     private fun open(i: Intent) {
         app = i.getStringExtra(APP) ?: ""
+        rule = Store(this).rule(app).usable { canDo(it) }
+        start()
+    }
+
+    private fun start() {
         asked = false
         stopAsking()
+        finished.clear()
+        minutes = null
+        val only = rule.steps.singleOrNull()
+        when {
+            quick() && Step.PIN in rule.steps -> showPin()
+            only != null && only != Step.THUMB && only != Step.PHONE -> go(only)
+            else -> showList()
+        }
+    }
+
+    /** Any one of PIN, thumbprint or phone lock: no list needed. */
+    private fun quick() = rule.groups.size == 1 && (!rule.groups[0].all || rule.groups[0].steps.size == 1) &&
+        rule.steps.all { it == Step.PIN || it == Step.THUMB || it == Step.PHONE }
+
+    /** The top of every screen here: the app and what is being asked. */
+    private fun page(build: LinearLayout.() -> Unit) {
+        closeChallenge()
         val own = app == packageName
         val info = try {
             packageManager.getApplicationInfo(app, 0)
         } catch (_: Exception) {
             null
         }
-        val name = info?.let { packageManager.getApplicationLabel(it).toString() } ?: "This app"
-
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
         col.gravity = Gravity.CENTER
@@ -68,14 +92,8 @@ class LockActivity : Activity() {
         val icon = ImageView(this)
         if (info != null) icon.setImageDrawable(packageManager.getApplicationIcon(info))
         col.addView(icon, LinearLayout.LayoutParams(dp(72), dp(72)))
-        col.add(words(if (own) "App Lock settings" else "$name is locked", 22f, bold = true).also { it.gravity = Gravity.CENTER }, 14)
-        message = words("Enter your PIN", 15f, Look.DIM)
-        message.gravity = Gravity.CENTER
-        col.add(message, 6)
-        pad = PinPad(this) { tryPin(it) }
-        col.add(pad, 22)
-        if (canAsk()) col.add(pill("Use thumbprint or phone lock", true) { ask() }, 26, LinearLayout.LayoutParams.WRAP_CONTENT)
-        col.add(pill("Don't open it") { leave() }, if (canAsk()) 12 else 26, LinearLayout.LayoutParams.WRAP_CONTENT)
+        col.add(words(if (own) "App Lock settings" else "${appName()} is locked", 22f, bold = true).also { it.gravity = Gravity.CENTER }, 14)
+        col.build()
 
         val scroll = ScrollView(this)
         scroll.isFillViewport = true
@@ -83,7 +101,96 @@ class LockActivity : Activity() {
         scroll.addView(col)
         scroll.setBackgroundColor(Look.BG)
         setContentView(scroll)
+    }
+
+    private fun LinearLayout.button(label: String, main: Boolean, top: Int, on: () -> Unit) {
+        val b = pill(label, main, on)
+        TestHooks.mark(b, label)
+        add(b, top, LinearLayout.LayoutParams.WRAP_CONTENT)
+    }
+
+    private fun label(step: Step) = when (step) {
+        Step.THUMB -> "Use thumbprint"
+        Step.PHONE -> "Use phone lock"
+        else -> step.title
+    }
+
+    private fun showPin() {
+        current = Step.PIN
+        page {
+            val m = words("Enter your PIN", 15f, Look.DIM)
+            m.gravity = Gravity.CENTER
+            message = m
+            add(m, 6)
+            val p = PinPad(context) { tryPin(it) }
+            pad = p
+            add(p, 22)
+            var top = 26
+            if (quick()) for (s in rule.steps.filter { it != Step.PIN }) {
+                button(label(s), true, top) { ask(s) }
+                top = 12
+            } else if (rule.steps.size > 1) {
+                button("Back to the list", false, top) { showList() }
+                top = 12
+            }
+            button("Don't open it", false, top) { leave() }
+        }
         showWait()
+    }
+
+    private fun showList() {
+        current = null
+        page {
+            val groups = rule.groups
+            if (groups.size > 1) add(words(if (rule.all) "Finish every box." else "Finish any one box.", 16f, Look.DIM).also { it.gravity = Gravity.CENTER }, 8)
+            for (g in groups) {
+                add(panel {
+                    if (g.steps.size > 1) add(words(if (g.all) "Do all of these" else "Do any one of these", 15f, Look.DIM))
+                    for (s in g.steps) {
+                        val did = s in finished
+                        val b = pill(if (did) "\u2713 ${s.title}" else label(s), !did) { go(s) }
+                        b.isEnabled = !did
+                        b.alpha = if (did) 0.55f else 1f
+                        TestHooks.mark(b, label(s))
+                        add(b, 8)
+                    }
+                }, 14)
+            }
+            button("Don't open it", false, 22) { leave() }
+        }
+    }
+
+    private fun go(step: Step) {
+        when (step) {
+            Step.PIN -> showPin()
+            Step.THUMB, Step.PHONE -> ask(step)
+            else -> {
+                current = step
+                // Posted, so a screen is never taken down from inside its own text or touch handling.
+                val c = challenge(this, step) { m -> window.decorView.post { if (current == step) complete(step, m) } }
+                page {
+                    add(c.view, 16)
+                    if (rule.steps.size > 1) button("Back to the list", false, 22) { showList() }
+                    button("Don't open it", false, if (rule.steps.size > 1) 12 else 22) { leave() }
+                }
+                challenge = c
+            }
+        }
+    }
+
+    private fun complete(step: Step, picked: Int? = null) {
+        if (isFinishing || isDestroyed) return
+        finished.add(step)
+        if (picked != null) minutes = picked
+        closeChallenge()
+        if (rule.met(finished)) unlock() else showList()
+    }
+
+    private fun closeChallenge() {
+        val c = challenge ?: return
+        challenge = null
+        c.close()
+        getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(window.decorView.windowToken, 0)
     }
 
     override fun onWindowFocusChanged(has: Boolean) {
@@ -102,7 +209,15 @@ class LockActivity : Activity() {
             android.util.Log.i(LockService.TAG, "lock screen up for $app")
             LockService.live?.lockShown()
         }
-        if (!asked && canAsk()) ask()
+        autoAsk()
+    }
+
+    /** Brings up the thumbprint or phone lock box by itself when that is a quick way in. */
+    private fun autoAsk() {
+        if (asked) return
+        val only = rule.steps.singleOrNull()
+        val s = if (quick() || only != null) rule.steps.firstOrNull { it == Step.THUMB || it == Step.PHONE } else null
+        if (s != null) ask(s)
     }
 
     override fun onStop() {
@@ -110,35 +225,37 @@ class LockActivity : Activity() {
         shownFor = null
         stopAsking()
         // Kept only while the phone sleeps, so it is still in front on waking.
-        if (getSystemService(PowerManager::class.java).isInteractive) finishAndRemoveTask() else asked = false
+        if (getSystemService(PowerManager::class.java).isInteractive) finishAndRemoveTask() else start()
     }
 
     override fun onDestroy() {
         super.onDestroy()
         if (live === this) live = null
         stopAsking()
-        message.removeCallbacks(tick)
+        closeChallenge()
+        message?.removeCallbacks(tick)
     }
 
-    private fun canAsk() =
-        getSystemService(BiometricManager::class.java).canAuthenticate(allowed) == BiometricManager.BIOMETRIC_SUCCESS
-
-    private fun ask() {
+    private fun ask(step: Step) {
         asked = true
         stopAsking()
         val c = CancellationSignal()
         cancel = c
-        BiometricPrompt.Builder(this)
+        val box = BiometricPrompt.Builder(this)
             .setTitle("Unlock")
             .setSubtitle(if (app == packageName) "App Lock settings" else appName())
-            .setAllowedAuthenticators(allowed)
             .setConfirmationRequired(false)
-            .build()
-            .authenticate(c, mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) {
-                    if (cancel === c) unlock()
+        if (step == Step.THUMB) {
+            box.setAllowedAuthenticators(BIOMETRIC_STRONG).setNegativeButton("Cancel", mainExecutor) { _, _ -> }
+        } else box.setAllowedAuthenticators(DEVICE_CREDENTIAL)
+        box.build().authenticate(c, mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) {
+                if (cancel === c) {
+                    cancel = null
+                    complete(step)
                 }
-            })
+            }
+        })
     }
 
     private fun appName() = try {
@@ -156,7 +273,7 @@ class LockActivity : Activity() {
     private fun tryPin(pin: String) {
         if (Store(this).pinIs(pin)) {
             Session.wrong = 0
-            unlock()
+            complete(Step.PIN)
             return
         }
         Session.wrong++
@@ -167,8 +284,8 @@ class LockActivity : Activity() {
     }
 
     private fun say(s: String, color: Int) {
-        message.text = s
-        message.setTextColor(color)
+        message?.text = s
+        message?.setTextColor(color)
     }
 
     private val tick = Runnable { showWait() }
@@ -176,21 +293,23 @@ class LockActivity : Activity() {
     /** Five wrong PINs in a row means a 30 second wait. */
     private fun showWait() {
         val left = Session.waitUntil - Session.now()
+        val pad = pad ?: return
         val wasWaiting = !pad.isEnabled
         pad.isEnabled = left <= 0
         pad.alpha = if (left <= 0) 1f else 0.35f
         if (left > 0) {
             say("5 wrong PINs. Wait ${(left + 999) / 1000} seconds.", Look.BAD)
-            message.removeCallbacks(tick)
-            message.postDelayed(tick, 500)
+            message?.removeCallbacks(tick)
+            message?.postDelayed(tick, 500)
         } else if (wasWaiting) say("Enter your PIN", Look.DIM)
     }
 
     private fun unlock() {
         cancel = null
         shownFor = null
+        val now = Session.now()
         if (app == packageName) Session.settingsOpenUntil = Long.MAX_VALUE
-        else Session.gate.unlock(app, Session.now())
+        else Session.gate.unlock(app, now, minutes?.let { now + it * 60_000L } ?: Long.MAX_VALUE)
         LockService.live?.unlocked()
         finishAndRemoveTask()
     }
@@ -200,13 +319,16 @@ class LockActivity : Activity() {
     }
 
     @Deprecated("Deprecated in Java")
-    override fun onBackPressed() = leave()
+    override fun onBackPressed() {
+        if (current != null && rule.steps.size > 1 && !quick()) showList() else leave()
+    }
 
-    override fun onKeyDown(code: Int, e: KeyEvent) = pad.key(code) || super.onKeyDown(code, e)
+    override fun onKeyDown(code: Int, e: KeyEvent) =
+        (current == Step.PIN && pad?.key(code) == true) || super.onKeyDown(code, e)
 
     /** Asks for the thumbprint or phone lock again. */
     fun askAgain() {
-        if (canAsk()) ask()
+        rule.steps.firstOrNull { (it == Step.THUMB || it == Step.PHONE) && it !in finished }?.let { ask(it) }
     }
 
     companion object {
