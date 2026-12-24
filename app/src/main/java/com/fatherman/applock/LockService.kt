@@ -744,7 +744,7 @@ class LockService : AccessibilityService() {
         }
         // Android takes the app's picture when the lock screen goes over it, so wait behind the
         // cover until the page is really in the app and drawn.
-        val ready = seals == null || pageAt[app].let { it != null && now - it >= PAGE_MS }
+        val ready = seals == null || (open.any { it.first == app } && pageAt[app].let { it != null && now - it >= PAGE_MS })
         if (!ready && now - coveredAt < 1000) return lookAgain(40)
         if (launchedFor != app || now - launchedAt > 1200) {
             launchedFor = app
