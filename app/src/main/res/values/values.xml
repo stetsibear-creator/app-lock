@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">App Lock</string>
+    <string name="service_about">Lets App Lock see which app is opening, so it can cover the apps you chose until you unlock them. It only looks at app names. It has no internet access, so nothing can leave your phone.</string>
+    <color name="bg">#0A0D18</color>
+    <color name="icon_bg">#252D4D</color>
+    <style name="App" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:colorAccent">#8E97FF</item>
+    </style>
+    <style name="App.Lock">
+        <!-- No slide-in, so there is no moment when the app underneath shows. -->
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowDisablePreview">false</item>
+    </style>
+</resources>

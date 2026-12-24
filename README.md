@@ -1,1 +1,15 @@
-# app-lock
+# App Lock
+
+Android app that covers the apps you choose until you unlock them.
+
+- Unlock with a 4-digit PIN, thumbprint, or the phone's own lock.
+- Locks again when you leave, after 1 minute, or after 5 minutes. Turning the screen off always locks.
+- No internet access. The PIN is saved only in scrambled form.
+
+## Install
+
+On your phone, open the [newest release](https://github.com/stetsibear-creator/app-lock/releases/latest), download `AppLock.apk` and open it.
+
+Every push builds the app and runs `ci/phone-test.sh` on a virtual phone. Results land on the `ci-results` branch. A release is published only from `main`, and only if every test passed.
+
+The signing key in `app/debug.keystore` is public, so only install App Lock from this page.
