@@ -1,6 +1,8 @@
 package com.fatherman.applock
 
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
@@ -23,6 +25,8 @@ object Look {
     const val GOOD = 0xFFFFFFFF.toInt()
     const val BAD = 0xFFFFFFFF.toInt()
     const val SAVE = 0xFF2ECC71.toInt()
+    const val ON = 0xFF2ECC71.toInt()
+    const val OFF = 0xFFE5484D.toInt()
 
     fun Context.dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -70,5 +74,35 @@ object Look {
             it.topMargin = context.dp(top)
             it.gravity = Gravity.CENTER_HORIZONTAL
         })
+    }
+}
+
+/** A large switch: green when on, red when off. */
+class Toggle(context: Context) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    var isOn = false
+        set(v) {
+            field = v
+            stateDescription = if (v) "On" else "Off"
+            invalidate()
+        }
+
+    init {
+        isClickable = true
+        isOn = false
+    }
+
+    private fun d(v: Int) = v * resources.displayMetrics.density
+
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(d(84).toInt(), d(56).toInt())
+
+    override fun onDraw(c: Canvas) {
+        val left = (width - d(76)) / 2
+        val top = (height - d(42)) / 2
+        paint.color = if (isOn) Look.ON else Look.OFF
+        c.drawRoundRect(left, top, left + d(76), top + d(42), d(21), d(21), paint)
+        paint.color = Look.TEXT
+        c.drawCircle(if (isOn) left + d(55) else left + d(21), top + d(21), d(17), paint)
     }
 }

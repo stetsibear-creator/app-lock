@@ -33,7 +33,7 @@ class RuleTest {
         val r = rule(false, all(PIN, MATH), all(THUMB, WAIT))
         assertFalse(r.met(setOf(PIN, WAIT)))
         assertTrue(r.met(setOf(THUMB, WAIT)))
-        assertEquals("(App PIN and Math problems) or (Thumbprint and Wait 30 seconds)", r.words())
+        assertEquals("(App PIN and Math problems) or (Thumbprint and Wait)", r.words())
     }
 
     @Test fun `saving and loading keeps the rule`() {

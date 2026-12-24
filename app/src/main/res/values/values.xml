@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">App Lock</string>
-    <string name="service_about">Lets App Lock see which app is opening, so it can cover the apps you chose until you unlock them. It only looks at app names and taps on home screen icons. It has no internet access, so nothing can leave your phone.</string>
+    <string name="service_about">Lets App Lock see which app is opening, so it can cover the apps you chose until you unlock them. It only looks at app names, taps on home screen icons and the recent apps screen. It has no internet access, so nothing can leave your phone.</string>
     <color name="bg">#000000</color>
     <color name="icon_bg">#262626</color>
     <style name="App" parent="android:Theme.Material.NoActionBar">

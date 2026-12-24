@@ -4,16 +4,16 @@ package com.fatherman.applock
 enum class Step(val title: String, val hint: String) {
     PIN("App PIN", "Type your 4-digit PIN, then press OK"),
     THUMB("Thumbprint", "Touch the fingerprint sensor"),
-    PHONE("Phone lock", "Your screen lock. Android's box may show App Lock"),
+    PHONE("Phone lock", "Your phone's own screen lock"),
     SENTENCE("Type my sentence", "Type your own sentence, as exactly as you set"),
-    MATH("Math problems", "Solve 3 problems"),
-    WAIT("Wait 30 seconds", "Sit through a countdown"),
+    MATH("Math problems", "Solve sums"),
+    WAIT("Wait", "Sit through a countdown"),
     WHY("Say why", "Write why you are opening it"),
     MINUTES("Pick how many minutes", "Choose how long it stays open"),
     MEMORY("Memory game", "Tap the squares that lit up"),
-    STEPS("Walk 30 steps", "Get up and walk"),
+    STEPS("Walk", "Get up and walk some steps"),
     CODE("Scan my saved code", "Go to a code you saved and scan it"),
-    LETTERS("Copy random letters", "Type 16 random letters");
+    LETTERS("Copy random letters", "Type a string of random letters");
 }
 
 /** A box of ways: all of them, or any one. */
@@ -70,9 +70,10 @@ fun plainText(s: String) = s.replace("\n", "").replace('\u2019', '\'').replace('
     .replace('\u201C', '"').replace('\u201D', '"')
 
 /** Percent of the sentence typed right, comparing letter 1 with letter 1, 2 with 2, and so on. */
-fun accuracy(typed: String, wanted: String): Int {
-    val a = plainText(typed).trimEnd()
-    val b = plainText(wanted).trim()
+fun accuracy(typed: String, wanted: String, caps: Boolean = true): Int {
+    fun cased(s: String) = if (caps) s else s.map { it.lowercaseChar() }.joinToString("")
+    val a = cased(plainText(typed).trimEnd())
+    val b = cased(plainText(wanted).trim())
     if (b.isEmpty()) return 0
     val right = (0 until minOf(a.length, b.length)).count { a[it] == b[it] }
     return right * 100 / maxOf(a.length, b.length)

@@ -12,9 +12,32 @@ class Store(ctx: Context) {
         get() = HashSet(p.getStringSet("apps", emptySet())!!)
         set(v) = p.edit().putStringSet("apps", HashSet(v)).apply()
 
-    var relockMs: Long
-        get() = p.getLong("relock", 0)
-        set(v) = p.edit().putLong("relock", v).apply()
+    /** When [app] locks again. */
+    fun relock(app: String) = Relock.load(p.getString("relock:$app", null))
+
+    fun setRelock(app: String, r: Relock) = p.edit().putString("relock:$app", r.save()).apply()
+
+    /** One setting of one way, for one app. */
+    fun option(app: String, id: String): String? = p.getString("opt:$app:$id", null)
+
+    fun setOptions(app: String, changed: Map<String, String>) {
+        val e = p.edit()
+        for ((id, v) in changed) e.putString("opt:$app:$id", v)
+        e.apply()
+    }
+
+    fun num(app: String, n: Num) = n.read(option(app, n.name))
+
+    fun code(app: String): String =
+        p.getString("code:$app", null) ?: code
+
+    fun setCode(app: String, value: String) {
+        // Apps still using the last code keep it when another app gets a new one.
+        val before = code
+        val e = p.edit()
+        for (other in apps + own) if (!p.contains("code:$other") && before.isNotEmpty()) e.putString("code:$other", before)
+        e.putString("code:$app", value).putString("code", value).apply()
+    }
 
     /** Apps kept at the top of the list. */
     var pinned: Set<String>
@@ -46,7 +69,7 @@ class Store(ctx: Context) {
     fun setSentence(app: String, text: String, accuracy: Int) =
         p.edit().putString("sentence:$app", text).putInt("accuracy:$app", accuracy).apply()
 
-    /** The barcode or QR code he saved. */
+    /** The code saved last, offered for the next app. */
     var code: String
         get() = p.getString("code", "")!!
         set(v) = p.edit().putString("code", v).apply()
@@ -72,12 +95,7 @@ object Session {
         val s = Store(ctx)
         // Without a PIN there would be no way back in, so nothing locks yet.
         gate.locked = if (s.hasPin) s.apps else emptySet()
-        gate.relockMs = s.relockMs
-    }
-
-    fun lockAll() {
-        gate.lockAll()
-        settingsOpenUntil = 0
+        gate.rules = s.apps.associateWith { s.relock(it) }
     }
 
     fun now() = SystemClock.elapsedRealtime()

@@ -15,7 +15,6 @@ class CiReceiver : BroadcastReceiver() {
         i.getStringExtra("rule")?.let { s.setRule(i.getStringExtra("for")!!, Rule.load(it)) }
         i.getStringExtra("sentence")?.let { s.sentence = it.replace('_', ' ') }
         i.getStringExtra("code")?.let { s.code = it }
-        if (i.hasExtra("relock")) s.relockMs = i.getIntExtra("relock", 0).toLong()
         if (i.hasExtra("walk")) TestHooks.walk?.invoke(i.getIntExtra("walk", 0))
         i.getStringExtra("scan")?.let { TestHooks.scan?.invoke(it) }
         Session.load(ctx)

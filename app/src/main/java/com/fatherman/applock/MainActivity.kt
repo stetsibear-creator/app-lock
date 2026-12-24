@@ -19,7 +19,6 @@ import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
-import android.widget.Switch
 import android.widget.TextView
 import com.fatherman.applock.Look.add
 import com.fatherman.applock.Look.box
@@ -128,7 +127,8 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (editor != null) closeEditor() else @Suppress("DEPRECATION") super.onBackPressed()
+        val e = editor
+        if (e == null) @Suppress("DEPRECATION") super.onBackPressed() else if (!e.back()) closeEditor()
     }
 
     override fun onStop() {
@@ -179,24 +179,10 @@ class MainActivity : Activity() {
         }, 16)
 
         if (store.hasPin) top.add(panel {
-            add(words("When apps lock again (all apps)", 18f, bold = true))
-            val r = LinearLayout(context)
-            val now = store.relockMs
-            for ((ms, s) in listOf(0L to "Right away", 60_000L to "After 1 min", 300_000L to "After 5 min")) {
-                val b = pill(s, ms == now) {
-                    store.relockMs = ms
-                    Session.load(this@MainActivity)
-                    draw()
-                }
-                b.textSize = 14f
-                b.setPadding(dp(4), 0, dp(4), 0)
-                r.addView(b, LinearLayout.LayoutParams(0, dp(50), 1f).also { if (ms > 0) it.marginStart = dp(8) })
-            }
-            add(r, 12)
-            add(words("Turning the screen off always locks everything.", 14f, Look.DIM), 10)
+            add(words("App Lock itself", 18f, bold = true))
             val own = pill("How to open App Lock itself") { edit(packageName, "App Lock") }
             TestHooks.mark(own, "own")
-            add(own, 14)
+            add(own, 12)
             add(pill("Change PIN") { choosePin() }, 10)
         }, 16)
     }
@@ -297,7 +283,7 @@ class MainActivity : Activity() {
                 addView(text, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also {
                     it.marginStart = dp(14)
                 })
-                addView(Switch(context).apply { isFocusable = false })
+                addView(Toggle(context))
             }
             val e = shown[i]
             (row.getChildAt(1) as ImageView).setImageDrawable(e.icon)
@@ -313,8 +299,9 @@ class MainActivity : Activity() {
             star.setTextColor(if (up) Look.TEXT else Look.DIM)
             star.contentDescription = if (up) "Unpin ${e.name}" else "Pin ${e.name} to the top"
             star.setOnClickListener { pin(e) }
-            val switch = row.getChildAt(3) as Switch
-            switch.isChecked = locked
+            val switch = row.getChildAt(3) as Toggle
+            switch.isOn = locked
+            switch.contentDescription = "Lock ${e.name}"
             switch.setOnClickListener { toggle(e) }
             row.setOnClickListener { edit(e.pkg, e.name) }
             return row

@@ -9,18 +9,23 @@ import android.hardware.Sensor
 import android.hardware.SensorManager
 import android.text.InputType
 import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.SeekBar
+import android.widget.TextView
 import com.fatherman.applock.Look.add
 import com.fatherman.applock.Look.box
 import com.fatherman.applock.Look.dp
-import com.fatherman.applock.Look.panel
 import com.fatherman.applock.Look.pill
 import com.fatherman.applock.Look.words
 
-/** Where he picks what it takes to open one app (or App Lock itself). */
+/**
+ * The settings for one app (or App Lock itself). Laid out like the phone's own settings: a main page,
+ * a page to pick ways, and a page per way. Nothing is saved until the green button.
+ */
 class Editor(private val act: Activity, private val app: String, private val name: String, private val done: () -> Unit) {
     private class Box(var all: Boolean, var steps: List<Step>)
 
@@ -28,12 +33,20 @@ class Editor(private val act: Activity, private val app: String, private val nam
     private val own = app == act.packageName
     private var every: Boolean
     private val boxes: MutableList<Box>
+    private var relock = store.relock(app)
+    private var sentence = store.sentence(app)
+    private var percent = store.accuracy(app)
+    private var code = store.code(app)
+    private val changed = HashMap<String, String>()
+
+    private var picking: Box? = null
+    private var way: Step? = null
+    private var mainY = 0
+    private var fresh = false
+
     private var dialog: AlertDialog? = null
     private var scanner: CodeScanner? = null
     private var problem = ""
-    // Kept here until Save, so Cancel really changes nothing.
-    private var sentence = store.sentence(app)
-    private var accuracy = store.accuracy(app)
     val view = ScrollView(act)
 
     init {
@@ -46,170 +59,435 @@ class Editor(private val act: Activity, private val app: String, private val nam
 
     private fun rule() = Rule(every, boxes.map { Group(it.all, it.steps) }.filter { it.steps.isNotEmpty() })
 
-    private fun LinearLayout.button(label: String, main: Boolean = false, top: Int = 10, mark: String = label, on: () -> Unit) {
-        val b = context.pill(label, main, on)
-        TestHooks.mark(b, mark)
-        add(b, top)
-    }
-
-    private fun LinearLayout.choice(first: String, second: String, firstOn: Boolean, pick: (Boolean) -> Unit) {
-        val row = LinearLayout(context)
-        for ((i, label) in listOf(first, second).withIndex()) {
-            val mine = i == 0
-            val b = context.pill(label, mine == firstOn) {
-                pick(mine)
-                render()
-            }
-            b.textSize = 14f
-            TestHooks.mark(b, label)
-            row.addView(b, LinearLayout.LayoutParams(0, act.dp(50), 1f).also { if (i > 0) it.marginStart = act.dp(8) })
-        }
-        add(row, 10)
-    }
+    private fun option(id: String) = changed[id] ?: store.option(app, id)
+    private fun num(n: Num) = n.read(option(n.name))
 
     fun render() {
+        val y = if (fresh) 0 else view.scrollY
+        fresh = false
         val col = LinearLayout(act)
         col.orientation = LinearLayout.VERTICAL
-        col.setPadding(act.dp(18), act.dp(18), act.dp(18), act.dp(32))
-        with(col) {
-            add(act.words(if (own) "How to open App Lock" else "How to open $name", 24f, bold = true))
-            val r = rule()
-            add(act.panel {
-                add(act.words("To open it you do:", 14f, Look.DIM))
-                add(act.words(if (r.groups.isEmpty()) "Nothing picked yet." else r.words(), 18f, bold = true), 4)
-            }, 10)
-            if (!own && app !in store.apps) add(act.words("Filled in with what you saved last time. Change anything below.", 14f, Look.DIM), 10)
-            if (boxes.size > 1) {
-                add(act.words("With ${boxes.size} groups, you must finish:", 16f), 18)
-                choice(if (boxes.size == 2) "Both groups" else "All groups", "Just one group", every) { every = it }
-            }
-
-            boxes.forEachIndexed { i, box ->
-                add(act.panel {
-                    add(act.words(if (boxes.size > 1) "Group ${i + 1}" else "Ways to open it", 18f, bold = true))
-                    if (box.steps.isEmpty()) add(act.words("Nothing picked.", 16f, Look.DIM), 6)
-                    for (s in box.steps) {
-                        add(act.words(s.title, 16f), 8)
-                        add(act.words(s.hint, 14f, Look.DIM))
-                    }
-                    if (box.steps.size > 1) {
-                        add(act.words("In this group you must do:", 16f), 14)
-                        choice("Just one of them", "All of them", !box.all) { box.all = !it }
-                    }
-                    button(if (box.steps.isEmpty()) "Pick ways" else "Change these ways", true, mark = "choose$i") { pickSteps(box) }
-                    if (boxes.size > 1) button("Remove this group", mark = "remove$i") {
-                        boxes.remove(box)
-                        render()
-                    }
-                }, 14)
-            }
-            add(act.words("Only for mixes, like (PIN or thumbprint) and math:", 14f, Look.DIM), 18)
-            button("Add another group", top = 6, mark = "addbox") {
-                val first = boxes[0]
-                // A second group only changes something as a mix: (a or b) and (c or d), or (a and b) or (c and d).
-                if (boxes.size == 1) every = !first.all
-                val box = Box(first.all, emptyList())
-                boxes.add(box)
-                render()
-                pickSteps(box)
-            }
-            setup(r.steps)
-            if (problem.isNotEmpty()) add(act.words(problem, 15f, Look.BAD), 14)
-            val keep = context.pill(if (own || app in store.apps) "Save" else "Save and lock $name", true) { save() }
-            keep.textSize = 22f
-            keep.minHeight = act.dp(76)
-            keep.background = RippleDrawable(ColorStateList.valueOf(0x44FFFFFF), act.box(Look.SAVE, 38), null)
-            TestHooks.mark(keep, "save")
-            add(keep, 22)
-            button("Cancel (change nothing)", mark = "cancel") { done() }
+        col.setPadding(act.dp(16), act.dp(12), act.dp(16), act.dp(32))
+        val pick = picking
+        val one = way
+        when {
+            one != null -> col.wayPage(one)
+            pick != null -> col.pickPage(pick)
+            else -> col.mainPage()
         }
-        val y = view.scrollY
         view.removeAllViews()
         view.addView(col)
         view.post { view.scrollY = y }
     }
 
-    private fun LinearLayout.setup(steps: List<Step>) {
-        fun note(s: String) = add(act.words(s, 15f, Look.DIM), 14)
-        if (Step.SENTENCE in steps) {
-            val who = if (own) "App Lock" else name
-            note(if (sentence.isBlank()) "Your sentence for $who: not set yet." else "Your sentence for $who: \"$sentence\"\nHow much must be right: $accuracy%")
-            button(if (sentence.isBlank()) "Set my sentence" else "Change sentence or percent", top = 8) { askSentence() }
-        }
-        if (Step.CODE in steps) {
-            val saved = store.code.isNotEmpty() && act.has(Manifest.permission.CAMERA)
-            note(if (saved) "Code saved (same for every app)." else "Point the camera at any barcode or QR code in another room, for example on a box.")
-            button(if (saved) "Save a different code" else "Save a code", top = 8) { saveCode() }
-        }
-        if (Step.STEPS in steps) {
-            if (!act.has(Manifest.permission.ACTIVITY_RECOGNITION)) {
-                button("Allow step counting", top = 14) {
-                    act.requestPermissions(arrayOf(Manifest.permission.ACTIVITY_RECOGNITION), 1)
+    /** True if Back only had to close an inner page. */
+    fun back(): Boolean {
+        if (way == null && picking == null) return false
+        closePage()
+        return true
+    }
+
+    private fun closePage() {
+        val pick = picking
+        if (way == null && pick != null && pick.steps.isEmpty() && boxes.size > 1) boxes.remove(pick)
+        way = null
+        picking = null
+        render()
+        view.post { view.scrollY = mainY }
+    }
+
+    private fun openPage(pick: Box? = null, one: Step? = null) {
+        mainY = view.scrollY
+        picking = pick
+        way = one
+        problem = ""
+        fresh = true
+        render()
+    }
+
+    // ---- The pages ----
+
+    private fun LinearLayout.mainPage() {
+        header(if (own) "App Lock" else name, if (rule().groups.isEmpty()) "Nothing picked yet" else "Opens with: ${rule().words()}", icon = true) { done() }
+
+        section("To open it")
+        boxes.forEachIndexed { i, b ->
+            card {
+                if (boxes.size > 1) add(act.words("Group ${i + 1}", 14f, Look.DIM), 10)
+                for (s in b.steps) {
+                    row(s.title, summary(s), arrow()) { openPage(one = s) }
+                    line()
                 }
-            } else if (act.getSystemService(SensorManager::class.java).getDefaultSensor(Sensor.TYPE_STEP_DETECTOR) == null) {
-                note("This phone has no step counter, so the app PIN is asked instead.")
+                if (b.steps.size > 1) {
+                    segments(listOf("Any one of these", "All of these"), if (b.all) 1 else 0) { b.all = it == 1 }
+                    line()
+                }
+                row(if (b.steps.isEmpty()) "Pick ways" else "Add or remove ways", null, arrow(), "choose$i") { openPage(pick = b) }
+                if (boxes.size > 1) {
+                    line()
+                    row("Remove this group", null, null, "remove$i") {
+                        boxes.remove(b)
+                        render()
+                    }
+                }
             }
         }
-        if (Step.THUMB in steps && !act.canDo(Step.THUMB)) note("No thumbprint is set up on this phone, so the app PIN is asked instead.")
-        if (Step.PHONE in steps && !act.canDo(Step.PHONE)) note("This phone has no screen lock, so the app PIN is asked instead.")
+        if (boxes.size > 1) {
+            card {
+                add(act.words(if (boxes.size == 2) "Finish both groups, or just one?" else "Finish all groups, or just one?", 16f), 10)
+                segments(listOf(if (boxes.size == 2) "Both" else "All", "Just one"), if (every) 0 else 1) { every = it == 0 }
+            }
+        }
+        wide("Add a second group (to mix and / or)".takeIf { boxes.size == 1 } ?: "Add another group", "addbox", 10) {
+            val first = boxes[0]
+            // A second group only changes something as a mix: (a or b) and (c or d), or (a and b) or (c and d).
+            if (boxes.size == 1) every = !first.all
+            val b = Box(first.all, emptyList())
+            boxes.add(b)
+            openPage(pick = b)
+        }
+
+        if (own) {
+            add(act.words("App Lock always locks as soon as you leave it.", 14f, Look.DIM), 18)
+        } else {
+            section("Lock it again")
+            card {
+                timing("After I leave it", "I haven't been back to it", relock.leave, 5) { relock = relock.copy(leave = it) }
+                line()
+                timing("After I swipe it away", "From the recent apps screen. It may miss sometimes.", relock.swipe, 0) { relock = relock.copy(swipe = it) }
+                line()
+                timing("After the phone locks", "Screen off", relock.screen, 0) { relock = relock.copy(screen = it) }
+            }
+            add(act.words("Whichever happens first locks it.", 14f, Look.DIM), 8)
+        }
+
+        if (problem.isNotEmpty()) add(act.words(problem, 16f, Look.OFF), 14)
+        val keep = act.pill(if (own || app in store.apps) "Save" else "Save and lock $name", true) { save() }
+        keep.textSize = 22f
+        keep.minHeight = act.dp(76)
+        keep.background = RippleDrawable(ColorStateList.valueOf(0x44FFFFFF), act.box(Look.SAVE, 38), null)
+        TestHooks.mark(keep, "save")
+        add(keep, 22)
+        wide("Cancel (change nothing)", "cancel", 10) { done() }
     }
 
-    private fun pickSteps(box: Box) {
-        val all = Step.values()
-        val on = BooleanArray(all.size) { all[it] in box.steps }
-        dialog?.dismiss()
-        dialog = AlertDialog.Builder(act)
-            .setTitle("Tick the ways you want")
-            .setMultiChoiceItems(all.map { "${it.title}\n${it.hint}" }.toTypedArray(), on) { _, i, v -> on[i] = v }
-            .setPositiveButton("Done") { _, _ ->
-                box.steps = all.filterIndexed { i, _ -> on[i] }
-                if (box.steps.isEmpty() && boxes.size > 1) boxes.remove(box)
-                problem = ""
-                render()
+    private fun LinearLayout.pickPage(b: Box) {
+        header("Ways to open it", if (boxes.size > 1) "$name, group ${boxes.indexOf(b) + 1}" else name) { closePage() }
+        val kinds = listOf(
+            "Prove it's you" to listOf(Step.PIN, Step.THUMB, Step.PHONE),
+            "Slow down" to listOf(Step.WAIT, Step.WHY, Step.MINUTES, Step.SENTENCE),
+            "Do a task" to listOf(Step.MATH, Step.MEMORY, Step.LETTERS, Step.STEPS, Step.CODE)
+        )
+        for ((kind, steps) in kinds) {
+            section(kind)
+            card {
+                steps.forEachIndexed { i, s ->
+                    if (i > 0) line()
+                    val on = s in b.steps
+                    val flip = {
+                        b.steps = Step.values().filter { if (it == s) !on else it in b.steps }
+                        render()
+                    }
+                    val t = Toggle(act)
+                    t.isOn = on
+                    t.contentDescription = s.title
+                    t.setOnClickListener { flip() }
+                    row(s.title, s.hint, t, "way${s.name}") { flip() }
+                    if (on) {
+                        val inner = LinearLayout(act)
+                        inner.orientation = LinearLayout.VERTICAL
+                        inner.background = act.box(Look.BG, 14, Look.EDGE)
+                        inner.setPadding(act.dp(12), act.dp(2), act.dp(12), act.dp(8))
+                        inner.settings(s)
+                        add(inner, 4)
+                    }
+                }
             }
-            .setNegativeButton("Cancel") { _, _ ->
-                if (box.steps.isEmpty() && boxes.size > 1) boxes.remove(box)
-                render()
-            }
-            .setCancelable(false)
-            .show()
+        }
+        finished()
     }
 
-    private fun askSentence() {
-        val e = EditText(act)
-        e.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-        e.setText(sentence)
-        e.hint = "I know I'm about to doomscroll."
-        val label = act.words("How much must be right: $accuracy%", 16f)
-        val bar = SeekBar(act)
-        bar.max = 50
-        bar.progress = accuracy - 50
-        bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {
-                label.text = "How much must be right: ${p + 50}%"
+    private fun LinearLayout.wayPage(s: Step) {
+        header(s.title, s.hint) { closePage() }
+        card { settings(s) }
+        finished()
+    }
+
+    private fun LinearLayout.finished() {
+        val b = act.pill("Done", true) { closePage() }
+        b.textSize = 18f
+        b.minHeight = act.dp(60)
+        TestHooks.mark(b, "Done")
+        add(b, 20)
+    }
+
+    // ---- The settings of each way ----
+
+    private fun LinearLayout.settings(s: Step) {
+        fun note(text: String) = add(act.words(text, 14f, Look.DIM), 8)
+        fun number(n: Num) = stepper(n.label, num(n), n.min, n.max, n.by) { changed[n.name] = it.toString() }
+        when (s) {
+            Step.PIN -> {
+                number(Num.PIN_TRIES)
+                number(Num.PIN_WAIT)
             }
-            override fun onStartTrackingTouch(s: SeekBar) {}
-            override fun onStopTrackingTouch(s: SeekBar) {}
+            Step.THUMB -> {
+                number(Num.THUMB_TOUCHES)
+                if (!act.canDo(Step.THUMB)) note("No thumbprint is set up on this phone, so the App PIN is asked instead.")
+            }
+            Step.PHONE -> {
+                number(Num.PHONE_PAUSE)
+                note("Android draws the phone lock box itself and may show App Lock's name on it.")
+                if (!act.canDo(Step.PHONE)) note("This phone has no screen lock, so the App PIN is asked instead.")
+            }
+            Step.SENTENCE -> {
+                row("Sentence", if (sentence.isBlank()) "Not set yet" else "\"$sentence\"", arrow(), "sentence") {
+                    askText("The sentence you will type", sentence, false) { sentence = it }
+                }
+                stepper("Percent you must get right", percent, 50, 100, 5) { percent = it }
+                switchRow("Capital letters count", option(SENTENCE_CAPS) != "0") { changed[SENTENCE_CAPS] = if (it) "1" else "0" }
+            }
+            Step.MATH -> {
+                number(Num.MATH_COUNT)
+                val level = option(MATH_LEVEL)?.toIntOrNull() ?: 1
+                segments(listOf("Easy", "Medium", "Hard"), level) { changed[MATH_LEVEL] = it.toString() }
+                note("Like " + listOf("47 + 35", "47 \u00D7 6 + 35", "47 \u00D7 63 + 35")[level.coerceIn(0, 2)])
+            }
+            Step.WAIT -> number(Num.WAIT_SECONDS)
+            Step.WHY -> {
+                val q = option(WHY_QUESTION) ?: WHY_DEFAULT
+                row("Question it asks", q, arrow(), "question") {
+                    askText("Question it asks", q, false) { changed[WHY_QUESTION] = it.ifBlank { WHY_DEFAULT } }
+                }
+                number(Num.WHY_LETTERS)
+            }
+            Step.MINUTES -> {
+                number(Num.MINUTES_MAX)
+                note("You choose from: " + minuteChoices(num(Num.MINUTES_MAX)).joinToString(", ") + " minutes")
+            }
+            Step.MEMORY -> {
+                number(Num.MEMORY_SQUARES)
+                number(Num.MEMORY_SECONDS)
+            }
+            Step.LETTERS -> number(Num.LETTERS_COUNT)
+            Step.STEPS -> {
+                number(Num.WALK_STEPS)
+                if (!act.has(Manifest.permission.ACTIVITY_RECOGNITION)) {
+                    wide("Allow step counting", "allowSteps", 8) {
+                        act.requestPermissions(arrayOf(Manifest.permission.ACTIVITY_RECOGNITION), 1)
+                    }
+                } else if (act.getSystemService(SensorManager::class.java).getDefaultSensor(Sensor.TYPE_STEP_DETECTOR) == null) {
+                    note("This phone has no step counter, so the App PIN is asked instead.")
+                }
+            }
+            Step.CODE -> {
+                val saved = code.isNotEmpty() && act.has(Manifest.permission.CAMERA)
+                row("Code to scan", if (saved) "Saved. Tap to scan a different one." else "None yet. Tap to scan one.", arrow(), "code") { saveCode() }
+                note("Any barcode or QR code in another room, for example on a box.")
+            }
+        }
+    }
+
+    private fun summary(s: Step): String = when (s) {
+        Step.PIN -> "${num(Num.PIN_WAIT)}s wait after ${num(Num.PIN_TRIES)} wrong tries"
+        Step.THUMB -> num(Num.THUMB_TOUCHES).let { if (it == 1) "1 touch" else "$it touches in a row" }
+        Step.PHONE -> num(Num.PHONE_PAUSE).let { if (it == 0) "No pause" else "${it}s pause first" }
+        Step.SENTENCE -> if (sentence.isBlank()) "Sentence not set yet" else "$percent% right: \"$sentence\""
+        Step.MATH -> "${num(Num.MATH_COUNT)} " + listOf("easy", "medium", "hard")[(option(MATH_LEVEL)?.toIntOrNull() ?: 1).coerceIn(0, 2)] + " problems"
+        Step.WAIT -> "${num(Num.WAIT_SECONDS)} seconds"
+        Step.WHY -> "At least ${num(Num.WHY_LETTERS)} letters"
+        Step.MINUTES -> "Up to ${num(Num.MINUTES_MAX)} minutes"
+        Step.MEMORY -> "${num(Num.MEMORY_SQUARES)} squares, ${num(Num.MEMORY_SECONDS)}s to look"
+        Step.STEPS -> "${num(Num.WALK_STEPS)} steps"
+        Step.CODE -> if (code.isEmpty()) "No code saved yet" else "Code saved"
+        Step.LETTERS -> "${num(Num.LETTERS_COUNT)} letters"
+    }
+
+    // ---- The pieces the pages are made of ----
+
+    private fun LinearLayout.header(title: String, sub: String, icon: Boolean = false, back: () -> Unit) {
+        val row = LinearLayout(act)
+        row.gravity = Gravity.CENTER_VERTICAL
+        val arrow = act.words("\u2190", 26f)
+        arrow.gravity = Gravity.CENTER
+        arrow.contentDescription = "Back"
+        arrow.setOnClickListener { back() }
+        row.addView(arrow, LinearLayout.LayoutParams(act.dp(48), act.dp(48)))
+        if (icon && !own) {
+            val image = ImageView(act)
+            try {
+                image.setImageDrawable(act.packageManager.getApplicationIcon(app))
+            } catch (_: Exception) {
+            }
+            row.addView(image, LinearLayout.LayoutParams(act.dp(40), act.dp(40)).also { it.marginStart = act.dp(4) })
+        }
+        val words = LinearLayout(act)
+        words.orientation = LinearLayout.VERTICAL
+        words.add(act.words(title, 22f, bold = true))
+        words.add(act.words(sub, 14f, Look.DIM))
+        row.addView(words, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also { it.marginStart = act.dp(10) })
+        add(row)
+    }
+
+    private fun LinearLayout.section(title: String) = add(act.words(title, 14f, Look.DIM, bold = true), 22)
+
+    private fun LinearLayout.card(build: LinearLayout.() -> Unit) {
+        val c = LinearLayout(act)
+        c.orientation = LinearLayout.VERTICAL
+        c.background = act.box(Look.SURFACE, 20)
+        c.setPadding(act.dp(16), act.dp(4), act.dp(16), act.dp(8))
+        c.build()
+        add(c, 8)
+    }
+
+    private fun LinearLayout.line() {
+        val v = View(act)
+        v.setBackgroundColor(Look.RAISED)
+        addView(v, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, act.dp(1)))
+    }
+
+    private fun arrow(): TextView = act.words("\u203A", 26f, Look.DIM)
+
+    /** One line of a settings list: a title, what it is set to, and something at the right. */
+    private fun LinearLayout.row(title: String, sub: String?, end: View?, mark: String = title, tap: (() -> Unit)? = null) {
+        val r = LinearLayout(act)
+        r.gravity = Gravity.CENTER_VERTICAL
+        r.minimumHeight = act.dp(60)
+        val words = LinearLayout(act)
+        words.orientation = LinearLayout.VERTICAL
+        words.add(act.words(title, 17f))
+        if (sub != null) words.add(act.words(sub, 14f, Look.DIM), 2)
+        r.addView(words, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also {
+            it.topMargin = act.dp(8)
+            it.bottomMargin = act.dp(8)
         })
+        if (end != null) r.addView(end, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).also {
+            it.marginStart = act.dp(10)
+        })
+        if (tap != null) r.setOnClickListener { tap() }
+        TestHooks.mark(r, mark)
+        add(r)
+    }
+
+    private fun LinearLayout.switchRow(title: String, on: Boolean, set: (Boolean) -> Unit) {
+        val flip = {
+            set(!on)
+            render()
+        }
+        val t = Toggle(act)
+        t.isOn = on
+        t.contentDescription = title
+        t.setOnClickListener { flip() }
+        row(title, null, t) { flip() }
+    }
+
+    /** A row of choices with one picked. */
+    private fun LinearLayout.segments(labels: List<String>, picked: Int, pick: (Int) -> Unit) {
+        val r = LinearLayout(act)
+        labels.forEachIndexed { i, label ->
+            val b = act.pill(label, i == picked) {
+                pick(i)
+                render()
+            }
+            b.textSize = 14f
+            b.setPadding(act.dp(4), 0, act.dp(4), 0)
+            TestHooks.mark(b, label)
+            r.addView(b, LinearLayout.LayoutParams(0, act.dp(50), 1f).also { if (i > 0) it.marginStart = act.dp(8) })
+        }
+        add(r, 8)
+    }
+
+    /** Minus, a number, plus. Tap the number to type one. */
+    private fun LinearLayout.stepper(label: String, value: Int, min: Int, max: Int, by: Int, set: (Int) -> Unit) {
+        val change = { v: Int ->
+            set(v.coerceIn(min, max))
+            render()
+        }
+        val r = LinearLayout(act)
+        r.gravity = Gravity.CENTER_VERTICAL
+        r.minimumHeight = act.dp(64)
+        r.addView(act.words(label, 16f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        fun key(text: String, says: String, tap: () -> Unit) {
+            val k = act.words(text, 24f)
+            k.gravity = Gravity.CENTER
+            k.background = act.box(Look.RAISED, 24)
+            k.contentDescription = says
+            k.setOnClickListener { tap() }
+            r.addView(k, LinearLayout.LayoutParams(act.dp(48), act.dp(48)))
+        }
+        key("\u2212", "Less: $label") { change(value - by) }
+        val shown = act.words(value.toString(), 20f, bold = true)
+        shown.gravity = Gravity.CENTER
+        shown.contentDescription = "$label: $value. Tap to type."
+        shown.setOnClickListener {
+            askText("$label ($min to $max)", value.toString(), true) { typed -> typed.toIntOrNull()?.let { set(it.coerceIn(min, max)) } }
+        }
+        r.addView(shown, LinearLayout.LayoutParams(act.dp(56), act.dp(48)))
+        key("+", "More: $label") { change(value + by) }
+        add(r)
+    }
+
+    /** "After I leave it": on or off, and if on, right away or so many minutes later. */
+    private fun LinearLayout.timing(title: String, sub: String, ms: Long, usual: Int, set: (Long) -> Unit) {
+        val on = ms >= 0
+        val flip = {
+            set(if (on) Relock.OFF else usual * 60_000L)
+            render()
+        }
+        val t = Toggle(act)
+        t.isOn = on
+        t.contentDescription = title
+        t.setOnClickListener { flip() }
+        row(title, sub, t) { flip() }
+        if (!on) return
+        segments(listOf("Right away", "After a delay"), if (ms == 0L) 0 else 1) {
+            set(if (it == 0) 0L else maxOf(ms, 5 * 60_000L))
+        }
+        if (ms > 0) stepper("Minutes", (ms / 60_000L).toInt(), 1, 720, 1) { set(it * 60_000L) }
+    }
+
+    private fun LinearLayout.wide(label: String, mark: String, top: Int, tap: () -> Unit) {
+        val b = act.pill(label, false) { tap() }
+        TestHooks.mark(b, mark)
+        add(b, top)
+    }
+
+    private fun askText(title: String, value: String, number: Boolean, ok: (String) -> Unit) {
         val col = LinearLayout(act)
         col.orientation = LinearLayout.VERTICAL
-        col.setPadding(act.dp(20), act.dp(8), act.dp(20), 0)
-        col.add(e)
-        col.add(label, 18)
-        col.add(bar, 8)
-        col.add(act.words("Slide from 50% to 100%. At 100% every letter must be right.", 13f, Look.DIM), 6)
+        col.background = act.box(Look.SURFACE, 24)
+        col.setPadding(act.dp(20), act.dp(20), act.dp(20), act.dp(16))
+        col.add(act.words(title, 18f, bold = true))
+        val e = EditText(act)
+        e.inputType = if (number) InputType.TYPE_CLASS_NUMBER
+        else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        e.setText(value)
+        e.setSelectAllOnFocus(number)
+        e.setTextColor(Look.TEXT)
+        e.background = act.box(Look.BG, 14, Look.EDGE)
+        e.setPadding(act.dp(14), act.dp(12), act.dp(14), act.dp(12))
+        col.add(e, 14)
+        val buttons = LinearLayout(act)
+        val cancel = act.pill("Cancel") { dialog?.dismiss() }
+        val save = act.pill("OK", true) {
+            dialog?.dismiss()
+            ok(e.text.toString().replace('\n', ' ').trim())
+            problem = ""
+            render()
+        }
+        buttons.addView(cancel, LinearLayout.LayoutParams(0, act.dp(52), 1f))
+        buttons.addView(save, LinearLayout.LayoutParams(0, act.dp(52), 1f).also { it.marginStart = act.dp(8) })
+        col.add(buttons, 16)
+        show(col)
+        e.requestFocus()
+    }
+
+    private fun show(content: View) {
         dialog?.dismiss()
-        dialog = AlertDialog.Builder(act)
-            .setTitle("The sentence you will type")
-            .setView(col)
-            .setPositiveButton("OK") { _, _ ->
-                sentence = e.text.toString().replace('\n', ' ').trim()
-                accuracy = bar.progress + 50
-                problem = ""
-                render()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
+        dialog = AlertDialog.Builder(act).setView(content).create().also {
+            it.window?.setBackgroundDrawableResource(android.R.color.transparent)
+            it.show()
+        }
     }
 
     private fun saveCode() {
@@ -221,7 +499,7 @@ class Editor(private val act: Activity, private val app: String, private val nam
         col.background = act.box(Look.SURFACE, 24)
         col.add(act.words("Scan the code to save", 18f, bold = true).also { it.gravity = Gravity.CENTER })
         val cam = CodeScanner(act) {
-            store.code = it
+            code = it
             problem = ""
             dialog?.dismiss()
             render()
@@ -229,27 +507,29 @@ class Editor(private val act: Activity, private val app: String, private val nam
         scanner = cam
         col.add(cam, 14, act.dp(260))
         col.add(act.pill("Cancel") { dialog?.dismiss() }, 14)
-        dialog?.dismiss()
-        dialog = AlertDialog.Builder(act).setView(col).create().also {
-            it.window?.setBackgroundDrawableResource(android.R.color.transparent)
-            it.setOnDismissListener { cam.stop() }
-            it.show()
-        }
+        show(col)
+        dialog?.setOnDismissListener { cam.stop() }
     }
 
     private fun save() {
         val r = rule()
         problem = when {
-            r.groups.isEmpty() -> "Pick at least one way first."
+            r.groups.isEmpty() -> "Pick at least one way to open it."
             Step.SENTENCE in r.steps && sentence.isBlank() -> "Set your sentence first, or take that way out."
-            Step.CODE in r.steps && (store.code.isEmpty() || !act.has(Manifest.permission.CAMERA)) -> "Save a code first, or take that way out."
+            Step.CODE in r.steps && (code.isEmpty() || !act.has(Manifest.permission.CAMERA)) -> "Save a code first, or take that way out."
             Step.STEPS in r.steps && !act.has(Manifest.permission.ACTIVITY_RECOGNITION) -> "Allow step counting first, or take that way out."
+            !own && relock == Relock(Relock.OFF, Relock.OFF, Relock.OFF) -> "Turn on at least one \"Lock it again\" switch."
             else -> ""
         }
         if (problem.isNotEmpty()) return render()
         store.setRule(app, r)
-        if (Step.SENTENCE in r.steps) store.setSentence(app, sentence, accuracy)
-        if (!own) store.apps = store.apps + app
+        if (Step.SENTENCE in r.steps) store.setSentence(app, sentence, percent)
+        if (Step.CODE in r.steps) store.setCode(app, code)
+        store.setOptions(app, changed)
+        if (!own) {
+            store.setRelock(app, relock)
+            store.apps = store.apps + app
+        }
         done()
     }
 

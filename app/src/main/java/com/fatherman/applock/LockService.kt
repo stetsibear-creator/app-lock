@@ -18,6 +18,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -48,7 +49,8 @@ class LockService : AccessibilityService() {
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context, i: Intent) {
             if (i.action == Intent.ACTION_SCREEN_OFF) {
-                Session.lockAll()
+                Session.gate.screenOff(Session.now())
+                Session.settingsOpenUntil = 0
                 unlocked()
             } else check()
         }
@@ -79,13 +81,85 @@ class LockService : AccessibilityService() {
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
         if (Session.gate.locked.isEmpty()) return
-        if (e.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) return iconTapped(e)
+        if (e.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            closedAll(e)
+            return iconTapped(e)
+        }
         // The event names the app before its window is listed, which saves a moment.
         val opened = if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val pkg = e.packageName?.toString()
             if (pkg != null && pkg in Session.gate.locked && isActivity(pkg, e.className?.toString())) pkg else null
         } else null
         check(opened)
+    }
+
+    /** The "Close all" button on the recent apps screen. */
+    private fun closedAll(e: AccessibilityEvent) {
+        if (e.packageName?.toString() !in recentsOwners()) return
+        val said = e.text.map { it?.toString() } + e.contentDescription?.toString()
+        if (said.none { it.equals("Close all", true) }) return
+        val now = Session.now()
+        Session.gate.open(now).filter { Session.gate.swipeLocks(it) }.forEach { Session.gate.swiped(it, now) }
+        cards.clear()
+    }
+
+    private fun recentsOwners() = setOfNotNull(launcher, "com.android.systemui")
+
+    /** Where each unlocked app's card was on the recent apps screen, 0 is the left edge and 1 the right. */
+    private val cards = HashMap<String, Float>()
+    private var onRecents = false
+
+    /**
+     * Android never says "he swiped this app away", so it is worked out from the recent apps screen:
+     * a card that was in the middle and is now gone was swiped.
+     */
+    private fun readRecents(now: Long) {
+        onRecents = false
+        val gate = Session.gate
+        val watch = gate.open(now).filter { gate.swipeLocks(it) }
+        if (watch.isEmpty()) return cards.clear()
+        val labels = watch.associateWith { pkg ->
+            try {
+                packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+            } catch (_: PackageManager.NameNotFoundException) {
+                pkg
+            }
+        }
+        var empty = false
+        val here = HashMap<String, Float>()
+        val wide = resources.displayMetrics.widthPixels.toFloat()
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            .mapNotNull { it.root }
+            .filter { it.packageName?.toString() in recentsOwners() }
+            .forEach { queue.add(it) }
+        var left = 600
+        val box = Rect()
+        while (queue.isNotEmpty() && left-- > 0) {
+            val node = queue.removeFirst()
+            for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
+            if (!node.isVisibleToUser) continue
+            val said = listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
+            if (said.any { it.equals("Close all", true) }) onRecents = true
+            if (said.any { it.startsWith("No recent", true) }) empty = true
+            for ((pkg, name) in labels) {
+                if (said.any { it.equals(name, true) || it.startsWith("$name,", true) }) {
+                    node.getBoundsInScreen(box)
+                    here[pkg] = box.exactCenterX() / wide
+                }
+            }
+        }
+        if (empty) {
+            cards.keys.forEach { gate.swiped(it, now) }
+            cards.clear()
+        } else if (onRecents) {
+            for ((pkg, x) in cards) if (pkg !in here && x in 0.2f..0.8f) {
+                gate.swiped(pkg, now)
+                Log.i(TAG, "swiped away $pkg")
+            }
+            cards.clear()
+            cards.putAll(here)
+        } else cards.clear()
     }
 
     /** Opening from an icon: cover first, so not even the opening animation shows the app. */
@@ -154,6 +228,7 @@ class LockService : AccessibilityService() {
             seen.add(coveredApp)
         }
         gate.seen(seen, now)
+        readRecents(now)
 
         val app = seen.firstOrNull { gate.blocked(it, now) }
         val lockUp = LockActivity.shownFor
@@ -162,7 +237,9 @@ class LockService : AccessibilityService() {
         if (app == null || lockUp == app) {
             uncover()
             if (lockUp != null) lookAgain()
+            else if (onRecents) lookAgain(300)
             else if (gate.watching(now)) lookAgain(500)
+            else if (gate.open(now).isNotEmpty()) lookAgain(2000)
             return
         }
 
@@ -182,7 +259,7 @@ class LockService : AccessibilityService() {
     }
 
     private val again = Runnable {
-        if (cover != null || patches.isNotEmpty() || LockActivity.shownFor != null || Session.gate.watching(Session.now())) check()
+        if (cover != null || patches.isNotEmpty() || LockActivity.shownFor != null || Session.gate.open(Session.now()).isNotEmpty()) check()
     }
 
     private fun lookAgain(after: Long = 250) {

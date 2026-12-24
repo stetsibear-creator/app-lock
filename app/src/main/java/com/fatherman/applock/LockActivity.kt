@@ -34,6 +34,8 @@ class LockActivity : Activity() {
     private var minutes: Int? = null
     private var current: Step? = null
     private var challenge: Challenge? = null
+    private var touches = 0
+    private var pauseDone = false
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -64,6 +66,8 @@ class LockActivity : Activity() {
         stopAsking()
         finished.clear()
         minutes = null
+        touches = 0
+        pauseDone = false
         val only = rule.steps.singleOrNull()
         when {
             quick() && Step.PIN in rule.steps -> showPin()
@@ -259,8 +263,37 @@ class LockActivity : Activity() {
         message?.removeCallbacks(tick)
     }
 
+    /** The pause he chose before the phone lock box comes. */
+    private fun showPause(seconds: Int) {
+        current = Step.PHONE
+        var left = seconds
+        page {
+            val m = words("Wait $left seconds", 20f)
+            m.gravity = Gravity.CENTER
+            add(m, 12)
+            val tick = object : Runnable {
+                override fun run() {
+                    if (current != Step.PHONE || !m.isAttachedToWindow) return
+                    if (m.hasWindowFocus()) left--
+                    m.text = "Wait $left seconds"
+                    if (left > 0) m.postDelayed(this, 1000) else {
+                        pauseDone = true
+                        ask(Step.PHONE)
+                    }
+                }
+            }
+            m.postDelayed(tick, 1000)
+            if (rule.steps.size > 1) button("Back", false, 22) { if (quick()) start() else showList() }
+            button("Don't open it", false, 12) { leave() }
+        }
+    }
+
     private fun ask(step: Step) {
         asked = true
+        if (step == Step.PHONE && !pauseDone) {
+            val pause = Store(this).num(app, Num.PHONE_PAUSE)
+            if (pause > 0) return showPause(pause)
+        }
         stopAsking()
         val c = CancellationSignal()
         cancel = c
@@ -288,14 +321,23 @@ class LockActivity : Activity() {
         val reader = getSystemService(FingerprintManager::class.java) ?: return
         reader.authenticate(null, c, 0, object : FingerprintManager.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(r: FingerprintManager.AuthenticationResult) {
-                if (cancel === c) {
+                if (cancel !== c) return
+                val need = Store(this@LockActivity).num(app, Num.THUMB_TOUCHES)
+                if (++touches >= need) {
                     cancel = null
                     complete(Step.THUMB)
+                } else {
+                    say("Touched $touches of $need. Lift your thumb and touch again.", Look.TEXT)
+                    val next = CancellationSignal()
+                    cancel = next
+                    window.decorView.postDelayed({ if (cancel === next) listen(next) }, 900)
                 }
             }
 
             override fun onAuthenticationFailed() {
-                if (cancel === c) say("Not recognized. Try again.", Look.BAD)
+                if (cancel !== c) return
+                touches = 0
+                say("Not recognized. Try again.", Look.BAD)
             }
 
             override fun onAuthenticationError(code: Int, text: CharSequence) {
@@ -325,8 +367,8 @@ class LockActivity : Activity() {
             return
         }
         Session.wrong++
-        if (Session.wrong % 5 == 0) {
-            Session.waitUntil = Session.now() + 30_000
+        if (Session.wrong % Store(this).num(app, Num.PIN_TRIES) == 0) {
+            Session.waitUntil = Session.now() + Store(this).num(app, Num.PIN_WAIT) * 1000L
             showWait()
         } else say("Wrong PIN. Try again.", Look.BAD)
     }
@@ -346,7 +388,7 @@ class LockActivity : Activity() {
         pad.isEnabled = left <= 0
         pad.alpha = if (left <= 0) 1f else 0.35f
         if (left > 0) {
-            say("5 wrong PINs. Wait ${(left + 999) / 1000} seconds.", Look.BAD)
+            say("Too many wrong PINs. Wait ${(left + 999) / 1000} seconds.", Look.BAD)
             message?.removeCallbacks(tick)
             message?.postDelayed(tick, 500)
         } else if (wasWaiting) say("Type your PIN and press OK", Look.DIM)

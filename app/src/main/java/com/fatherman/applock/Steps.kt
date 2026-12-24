@@ -51,7 +51,7 @@ fun Context.canDo(step: Step, app: String = ""): Boolean = when (step) {
     Step.THUMB -> getSystemService(BiometricManager::class.java).canAuthenticate(BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
     Step.PHONE -> getSystemService(BiometricManager::class.java).canAuthenticate(DEVICE_CREDENTIAL) == BiometricManager.BIOMETRIC_SUCCESS
     Step.SENTENCE -> Store(this).sentence(app).isNotBlank()
-    Step.CODE -> Store(this).code.isNotEmpty() && has(Manifest.permission.CAMERA)
+    Step.CODE -> Store(this).code(app).isNotEmpty() && has(Manifest.permission.CAMERA)
     Step.STEPS -> has(Manifest.permission.ACTIVITY_RECOGNITION) &&
         (TestHooks.note != null || getSystemService(SensorManager::class.java).getDefaultSensor(Sensor.TYPE_STEP_DETECTOR) != null)
     else -> true
@@ -113,11 +113,14 @@ fun challenge(ctx: Context, step: Step, app: String, done: (minutes: Int?) -> Un
     fun button(label: String, main: Boolean = false, on: () -> Unit) =
         ctx.pill(label, main, on).also { TestHooks.mark(it, label) }
     var close: () -> Unit = {}
+    val store = Store(ctx)
+    fun set(n: Num) = store.num(app, n)
 
     when (step) {
         Step.SENTENCE -> {
-            val wanted = Store(ctx).sentence(app)
-            val need = Store(ctx).accuracy(app)
+            val wanted = store.sentence(app)
+            val need = store.accuracy(app)
+            val caps = store.option(app, SENTENCE_CAPS) != "0"
             col.add(say("Type this:"))
             val shown = say(wanted, 20f, Look.TEXT)
             col.add(shown, 12)
@@ -137,7 +140,7 @@ fun challenge(ctx: Context, step: Step, app: String, done: (minutes: Int?) -> Un
                 shown.text = t
             }
             follow(0)
-            val note = say("Need $need% right. Capital letters and punctuation count.", 14f)
+            val note = say("Need $need% right. " + if (caps) "Capital letters and punctuation count." else "Punctuation counts.", 14f)
             val unlock = button("Unlock", true) { done(null) }
             fun allow(yes: Boolean) {
                 unlock.isEnabled = yes
@@ -146,7 +149,7 @@ fun challenge(ctx: Context, step: Step, app: String, done: (minutes: Int?) -> Un
             allow(false)
             val box = typingBox(ctx) {
                 follow(plainText(it).length)
-                val right = accuracy(it, wanted)
+                val right = accuracy(it, wanted, caps)
                 note.text = "Right so far: $right%. Need $need%."
                 allow(right >= need)
             }
@@ -156,7 +159,7 @@ fun challenge(ctx: Context, step: Step, app: String, done: (minutes: Int?) -> Un
             box.openKeyboard()
         }
         Step.LETTERS -> {
-            val wanted = (1..16).map { "abcdefghjkmnpqrstuvwxyz".random() }.joinToString("")
+            val wanted = (1..set(Num.LETTERS_COUNT)).map { "abcdefghjkmnpqrstuvwxyz".random() }.joinToString("")
             TestHooks.note?.invoke("letters|$wanted")
             col.add(say("Type these letters:"))
             col.add(say(wanted.chunked(4).joinToString("  "), 26f, Look.TEXT), 12)
@@ -166,27 +169,28 @@ fun challenge(ctx: Context, step: Step, app: String, done: (minutes: Int?) -> Un
             box.openKeyboard()
         }
         Step.WHY -> {
-            col.add(say("Why are you opening it?", 20f, Look.TEXT))
-            val note = say("Write at least 15 letters.", 14f)
+            val need = set(Num.WHY_LETTERS)
+            col.add(say(store.option(app, WHY_QUESTION) ?: WHY_DEFAULT, 20f, Look.TEXT))
+            val note = say("Write at least $need letters.", 14f)
             var text = ""
             val box = typingBox(ctx) { text = it }
             col.add(box, 16)
             col.add(note, 8)
             col.add(button("That's why", true) {
-                if (text.count(Char::isLetter) >= 15) done(null) else note.setTextColor(Look.BAD)
+                if (text.count(Char::isLetter) >= need) done(null) else note.setTextColor(Look.BAD)
             }, 14, LinearLayout.LayoutParams.WRAP_CONTENT)
             box.openKeyboard()
         }
         Step.MINUTES -> {
             col.add(say("How many minutes?", 20f, Look.TEXT))
             col.add(say("It locks again when the time is up.", 14f), 8)
-            for (m in listOf(1, 5, 10, 15, 30)) {
+            for (m in minuteChoices(set(Num.MINUTES_MAX))) {
                 col.add(button(if (m == 1) "1 minute" else "$m minutes") { done(m) }, 10)
             }
         }
         Step.WAIT -> {
-            var left = 30
-            val count = say("30", 56f, Look.TEXT)
+            var left = set(Num.WAIT_SECONDS)
+            val count = say(left.toString(), 56f, Look.TEXT)
             col.add(say("Do you still want to open it?"))
             col.add(count, 12)
             val tick = object : Runnable {
@@ -205,16 +209,18 @@ fun challenge(ctx: Context, step: Step, app: String, done: (minutes: Int?) -> Un
             var solved = 0
             var answer = 0
             var typed = ""
-            val progress = say("Problem 1 of 3", 14f)
+            val total = set(Num.MATH_COUNT)
+            val level = store.option(app, MATH_LEVEL)?.toIntOrNull() ?: 1
+            val progress = say("Problem 1 of $total", 14f)
             val problem = say("", 30f, Look.TEXT)
             val shown = say(" ", 30f, Look.ACCENT)
             fun next() {
                 val a = Random.nextInt(12, 100)
-                val b = Random.nextInt(3, 10)
+                val b = if (level == 2) Random.nextInt(12, 100) else Random.nextInt(3, 10)
                 val c = Random.nextInt(11, 100)
-                answer = a * b + c
+                answer = if (level == 0) a + c else a * b + c
                 typed = ""
-                problem.text = "$a \u00D7 $b + $c"
+                problem.text = if (level == 0) "$a + $c" else "$a \u00D7 $b + $c"
                 shown.text = " "
                 TestHooks.note?.invoke("math|$answer")
             }
@@ -232,11 +238,11 @@ fun challenge(ctx: Context, step: Step, app: String, done: (minutes: Int?) -> Un
                             '<' -> typed = typed.dropLast(1)
                             '=' -> if (typed.toIntOrNull() == answer) {
                                 solved++
-                                if (solved == 3) return@setOnClickListener done(null)
-                                progress.text = "Problem ${solved + 1} of 3"
+                                if (solved == total) return@setOnClickListener done(null)
+                                progress.text = "Problem ${solved + 1} of $total"
                                 next()
                             } else {
-                                progress.text = "Not right. Here is a new one (${solved + 1} of 3)."
+                                progress.text = "Not right. Here is a new one (${solved + 1} of $total)."
                                 next()
                             }
                             else -> if (typed.length < 5) typed += ch
@@ -254,6 +260,8 @@ fun challenge(ctx: Context, step: Step, app: String, done: (minutes: Int?) -> Un
             val note = say("Watch the lit squares.", 18f, Look.TEXT)
             col.add(note)
             val grid = GridLayout(ctx).apply { columnCount = 4 }
+            val squares = set(Num.MEMORY_SQUARES)
+            val look = set(Num.MEMORY_SECONDS) * 1000L
             var wanted = setOf<Int>()
             val picked = HashSet<Int>()
             var open = false
@@ -274,15 +282,15 @@ fun challenge(ctx: Context, step: Step, app: String, done: (minutes: Int?) -> Un
             val hide = Runnable {
                 paint(emptySet())
                 open = true
-                note.text = "Now tap the 5 squares that were lit."
+                note.text = "Now tap the $squares squares that were lit."
             }
             val show = Runnable {
-                wanted = (0 until 16).shuffled().take(5).toSet()
+                wanted = (0 until 16).shuffled().take(squares).toSet()
                 picked.clear()
                 TestHooks.note?.invoke("tiles|${wanted.joinToString(" ")}")
                 paint(wanted)
                 note.text = "Watch the lit squares."
-                grid.postDelayed(hide, 2500)
+                grid.postDelayed(hide, look)
             }
             tiles.forEachIndexed { i, t ->
                 t.setOnClickListener {
@@ -311,15 +319,16 @@ fun challenge(ctx: Context, step: Step, app: String, done: (minutes: Int?) -> Un
         }
         Step.STEPS -> {
             var taken = 0
-            col.add(say("Walk 30 steps with the phone.", 18f, Look.TEXT))
-            val count = say("0 / 30", 48f, Look.TEXT)
+            val goal = set(Num.WALK_STEPS)
+            col.add(say("Walk $goal steps with the phone.", 18f, Look.TEXT))
+            val count = say("0 / $goal", 48f, Look.TEXT)
             col.add(count, 16)
             col.add(say("Keep this screen open while you walk.", 14f), 8)
             fun walked(n: Int) {
-                if (taken >= 30) return
-                taken = minOf(30, taken + n)
-                count.text = "$taken / 30"
-                if (taken >= 30) done(null)
+                if (taken >= goal) return
+                taken = minOf(goal, taken + n)
+                count.text = "$taken / $goal"
+                if (taken >= goal) done(null)
             }
             val sensors = ctx.getSystemService(SensorManager::class.java)
             val listener = object : SensorEventListener {
@@ -337,7 +346,7 @@ fun challenge(ctx: Context, step: Step, app: String, done: (minutes: Int?) -> Un
             }
         }
         Step.CODE -> {
-            val saved = Store(ctx).code
+            val saved = store.code(app)
             col.add(say("Go scan the code you saved.", 18f, Look.TEXT))
             val note = say("Hold it steady inside the picture.", 14f)
             val scanner = CodeScanner(ctx) {
