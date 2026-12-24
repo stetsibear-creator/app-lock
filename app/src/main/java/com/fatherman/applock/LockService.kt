@@ -29,6 +29,7 @@ import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.FrameLayout
 import android.widget.TextView
 import java.util.concurrent.Executors
+import kotlin.math.abs
 
 /**
  * Watches which app comes to the front. A locked one is covered at once, then the lock screen opens
@@ -102,6 +103,7 @@ class LockService : AccessibilityService() {
         if (e.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
             // Cards or home screen pages are moving: a box can't keep up, so take it away until they stop.
             if (e.packageName?.toString() in recentsOwners()) {
+                scrolledAt = Session.now()
                 moving()
                 check()
             }
@@ -109,6 +111,7 @@ class LockService : AccessibilityService() {
         }
         if (e.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
             leaving(e)
+            if (onRecents && e.packageName?.toString() == launcher) tappedAt = Session.now()
             closedAll(e)
             return iconTapped(e)
         }
@@ -274,8 +277,53 @@ class LockService : AccessibilityService() {
 
     private fun recentsOwners() = setOfNotNull(launcher, "com.android.systemui")
 
-    /** Where each unlocked app's card was on the recent apps screen, 0 is the left edge and 1 the right. */
-    private val cards = HashMap<String, Float>()
+    /** An unlocked app's card on the recent apps screen, followed to tell when he swipes it away. */
+    private class Card(var bottom: Int, var width: Int) {
+        /** Where its bottom edge is when the card stands still. */
+        var rest: Int? = null
+        var up = false
+        var goneAt = 0L
+    }
+
+    private val cards = HashMap<String, Card>()
+    private var scrolledAt = 0L
+    private var tappedAt = 0L
+
+    /**
+     * Works out swipes, since Android never says "he swiped this app away". A card also vanishes when
+     * he taps it, slides past it or goes home, so only one that was pushed up first counts.
+     */
+    private fun followCards(here: Map<String, Rect>, others: Boolean, nothing: Boolean, now: Long) {
+        val gate = Session.gate
+        val open = gate.open(now).filter { gate.swipeLocks(it) }
+        val each = cards.entries.iterator()
+        while (each.hasNext()) {
+            val (pkg, c) = each.next()
+            if (pkg in here) continue
+            if (c.goneAt == 0L) c.goneAt = now
+            // Too quick to be seen going up: still gone a moment later, with nothing else to explain it.
+            val untouched = scrolledAt < c.goneAt - 300 && tappedAt < c.goneAt - 1000
+            val swiped = c.up || (nothing && untouched) || (onRecents && others && untouched && now - c.goneAt > 800)
+            if (swiped) {
+                gate.swiped(pkg, now)
+                Log.i(TAG, "swiped away $pkg")
+            }
+            if (swiped || !onRecents || !untouched) each.remove()
+        }
+        if (!onRecents) return cards.clear()
+        val tall = screenArea().height()
+        for ((pkg, at) in here) if (pkg in open) {
+            val c = cards.getOrPut(pkg) { Card(at.bottom, at.width()) }
+            c.goneAt = 0
+            val still = abs(at.bottom - c.bottom) < 3 && abs(at.width() - c.width) < 3
+            val rest = c.rest
+            if (still && (rest == null || at.bottom > rest)) c.rest = at.bottom
+            c.up = rest != null && rest - at.bottom > tall / 20
+            c.bottom = at.bottom
+            c.width = at.width()
+        }
+    }
+
     private var onRecents = false
     private val shades = ArrayList<CoverView>()
 
@@ -287,9 +335,8 @@ class LockService : AccessibilityService() {
     private fun screenArea() = getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
 
     /**
-     * Reads the recent apps screen. Returns the parts to hide, one for each app that is locked right now,
-     * and works out swipes: Android never says "he swiped this app away", so a card that was in
-     * the middle and is now gone was swiped.
+     * Reads the recent apps screen. Returns the parts to draw over: "Locked" for each app that is
+     * locked right now, and the real picture for each one that is not.
      */
     private fun readRecents(now: Long): List<Cover> {
         onRecents = false
@@ -311,7 +358,7 @@ class LockService : AccessibilityService() {
         var empty = false
         // Each card's box, with the smallest thing on it that carries the app's name: its icon.
         val every = HashMap<Rect, Rect>()
-        val here = HashMap<String, Float>()
+        val here = HashMap<String, Rect>()
         val hide = LinkedHashMap<Rect, Pair<AccessibilityNodeInfo, String>>()
         val screen = screenArea()
         val wide = screen.width()
@@ -338,26 +385,13 @@ class LockService : AccessibilityService() {
             }
             for ((pkg, name) in labels) {
                 if (said.any { it.equals(name, true) || it.startsWith("$name,", true) }) {
-                    val at = Rect()
-                    node.getBoundsInScreen(at)
-                    here[pkg] = at.exactCenterX() / wide
-                    if (if (gate.blocked(pkg, now)) pkg !in sealed else pkg in pictures)
-                        cardAround(node, wide, tall)?.let { (n, card) -> hide.putIfAbsent(card, n to pkg) }
+                    val (n, card) = cardAround(node, wide, tall) ?: continue
+                    here[pkg] = card
+                    if (if (gate.blocked(pkg, now)) pkg !in sealed else pkg in pictures) hide.putIfAbsent(card, n to pkg)
                 }
             }
         }
-        val open = gate.open(now).filter { gate.swipeLocks(it) }
-        if (empty) {
-            cards.keys.forEach { gate.swiped(it, now) }
-            cards.clear()
-        } else if (onRecents) {
-            for ((pkg, x) in cards) if (pkg !in here && x in 0.2f..0.8f) {
-                gate.swiped(pkg, now)
-                Log.i(TAG, "swiped away $pkg")
-            }
-            cards.clear()
-            for ((pkg, x) in here) if (pkg in open) cards[pkg] = x
-        } else cards.clear()
+        followCards(here, every.isNotEmpty(), empty && every.isEmpty(), now)
         if (!onRecents || empty) return emptyList()
         val shapes = every.mapValues { (card, name) -> picture(card, name, wide) }
         // Cards are stacked: each one lies on top of the one to its left. Only cover what shows.
@@ -659,7 +693,7 @@ class LockService : AccessibilityService() {
             }
             if (lockUp != null) lookAgain()
             else if (wanted.isNotEmpty() && shades.isEmpty()) lookAgain(50)
-            else if (onRecents) lookAgain(100)
+            else if (onRecents) lookAgain(if (cards.isEmpty()) 100 else 50)
             else if (seals?.any() == true) lookAgain(100)
             else if (shades.isNotEmpty()) lookAgain(250)
             else if (gate.watching(now)) lookAgain(500)
