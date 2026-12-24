@@ -106,7 +106,9 @@ class LockService : AccessibilityService() {
             if (e.packageName?.toString() in recentsOwners()) {
                 scrolledAt = Session.now()
                 moving()
-                check()
+                // Reading the screen at every step of a slide piles up and makes the box late.
+                main.removeCallbacks(stopped)
+                main.postDelayed(stopped, 60)
             }
             return
         }
@@ -246,6 +248,24 @@ class LockService : AccessibilityService() {
         lookAgain(100)
     }
 
+    private val overtook = HashSet<String>()
+
+    /** Apps with an icon, so not the system's share, permission or file pop-ups. */
+    private val withIcon by lazy {
+        packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .mapTo(HashSet()) { it.activityInfo.packageName }
+    }
+
+    /** Another app fills the screen above this one. */
+    private fun overtaken(app: String, open: List<Pair<String, AccessibilityWindowInfo>>, screen: Rect): Boolean {
+        val mine = open.filter { it.first == app }.maxOfOrNull { it.second.layer } ?: return false
+        return open.any { (pkg, w) ->
+            val r = Rect().also { w.getBoundsInScreen(it) }
+            pkg != app && pkg != launcher && pkg in withIcon && w.layer > mine &&
+                r.width() > screen.width() * 0.9f && r.height() > screen.height() * 0.8f
+        }
+    }
+
     /**
      * Keeps "Locked" inside apps that are locked or being left, and takes it out as soon as
      * an app he may use is in front.
@@ -262,12 +282,19 @@ class LockService : AccessibilityService() {
         // A window that can't be read yet may be the home screen, so don't take it for being back in the app.
         val unclear = !away && s.any() && windows.any { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.root == null }
         frontSince.keys.retainAll(if (away) emptySet() else here)
+        overtook.retainAll { it in here && overtaken(it, open, screen) }
         for (app in here) {
             val shut = gate.blocked(app, now)
             if (shut) {
                 // Back on screen, maybe with a new window surface.
                 if (goneAt.remove(app) != null) s.take(app)
                 fronts.filter { it.app == app && !s.has(it.window, it.size) }.forEach { seal(it, true) }
+            } else if (overtaken(app, open, screen) && overtook.add(app)) {
+                // Another app is opening on top, by a link for example. Its first moment is the last chance.
+                if (app in alone) {
+                    sealLeaving(fronts.filter { it.app == app && !s.has(it.window, it.size) })
+                    leavingUntil = now + 700
+                }
             } else if (away) {
                 // Only when leaving. An app that is just opening must not flash "Locked".
                 if (app in alone) sealLeaving(fronts.filter { it.app == app && !s.has(it.window, it.size) })
@@ -581,11 +608,30 @@ class LockService : AccessibilityService() {
             shade(emptyList())
             wanted = over
             wantedAt = now
-        } else if (over.isNotEmpty() && shades.isEmpty() && now - wantedAt >= 100) {
-            shade(over)
-            main.removeCallbacks(follow)
-            main.postDelayed(follow, 16)
-        }
+            main.removeCallbacks(settle)
+            if (over.isNotEmpty()) main.postDelayed(settle, 40)
+        } else if (over.isNotEmpty() && shades.isEmpty() && now - wantedAt >= 100) show(over)
+    }
+
+    private fun show(over: List<Cover>) {
+        shade(over)
+        main.removeCallbacks(follow)
+        main.postDelayed(follow, 16)
+    }
+
+    private val stopped = Runnable { check() }
+
+    /** Nothing moved since the look that found these: show the boxes without another full look. */
+    private val settle = Runnable {
+        if (wanted.isNotEmpty() && shades.isEmpty() && !slid(true)) show(wanted)
+    }
+
+    /** Whether something under a box moved. [strict]: not being able to tell counts as moved. */
+    private fun slid(strict: Boolean) = anchors.any { (node, was) ->
+        // Can't be read just now. The next full look decides.
+        if (!node.refresh()) return@any strict
+        val at = Rect().also { node.getBoundsInScreen(it) }
+        abs(at.left - was.left) > 1 || abs(at.top - was.top) > 1 || abs(at.right - was.right) > 1 || abs(at.bottom - was.bottom) > 1
     }
 
     /** Something slid: the boxes go away at once and come back when it stops. */
@@ -598,13 +644,7 @@ class LockService : AccessibilityService() {
     private val follow = object : Runnable {
         override fun run() {
             if (shades.isEmpty()) return
-            val slid = anchors.any { (node, was) ->
-                // Can't be read just now. The next full look decides.
-                if (!node.refresh()) return@any false
-                val at = Rect().also { node.getBoundsInScreen(it) }
-                abs(at.left - was.left) > 1 || abs(at.top - was.top) > 1 || abs(at.right - was.right) > 1 || abs(at.bottom - was.bottom) > 1
-            }
-            if (slid) {
+            if (slid(false)) {
                 moving()
                 lookAgain(50)
             } else main.postDelayed(this, if (onRecents) 16 else 60)
