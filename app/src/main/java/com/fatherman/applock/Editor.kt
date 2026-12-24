@@ -42,6 +42,7 @@ class Editor(private val act: Activity, private val app: String, private val nam
     private val boxes: MutableList<Box>
     private var relock = store.relock(app)
     private var notes = store.hidesNotes(app)
+    private var widgets = store.hidesWidgets(app)
     private var sentence = store.sentence(app)
     private var percent = store.accuracy(app)
     private var code = if (starting) "" else store.code(app)
@@ -175,16 +176,9 @@ class Editor(private val act: Activity, private val app: String, private val nam
                 add(act.words("Whichever happens first locks it.", 14f, Look.DIM), 8)
             }
             card {
-                val flip = {
-                    notes = !notes
-                    render()
-                }
-                val tick = CheckBox(act)
-                tick.isChecked = notes
-                tick.buttonTintList = ColorStateList.valueOf(Look.TEXT)
-                tick.contentDescription = "Lock its notifications too"
-                tick.setOnClickListener { flip() }
-                row("Lock its notifications too", "While it is locked, they show only the app's name", tick, "notes") { flip() }
+                checkbox("Lock its notifications too", "While it is locked, they show only the app's name", "notes", notes) { notes = !notes }
+                line()
+                checkbox("Lock its widgets too", "While it is locked, its home screen widgets are covered", "widgets", widgets) { widgets = !widgets }
             }
         }
 
@@ -568,10 +562,24 @@ class Editor(private val act: Activity, private val app: String, private val nam
         if (!own) {
             store.setRelock(app, relock)
             store.setHidesNotes(app, notes)
+            store.setHidesWidgets(app, widgets)
             if (!notes) NoteService.clear(act, app)
             store.apps = store.apps + app
         }
         done()
+    }
+
+    private fun LinearLayout.checkbox(title: String, about: String, id: String, on: Boolean, flip: () -> Unit) {
+        val go = {
+            flip()
+            render()
+        }
+        val tick = CheckBox(act)
+        tick.isChecked = on
+        tick.buttonTintList = ColorStateList.valueOf(Look.TEXT)
+        tick.contentDescription = title
+        tick.setOnClickListener { go() }
+        row(title, about, tick, id) { go() }
     }
 
     fun close() {
