@@ -83,12 +83,11 @@ class LockService : AccessibilityService() {
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
         if (Session.gate.locked.isEmpty()) return
         if (e.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
-            // Cards are moving: hide them all until they stop.
-            if (onRecents && e.packageName?.toString() in recentsOwners()) blank(350)
+            // Cards are moving: move the boxes with them.
+            if (onRecents && e.packageName?.toString() in recentsOwners()) check()
             return
         }
         if (e.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
-            recentsPressed(e)
             closedAll(e)
             return iconTapped(e)
         }
@@ -112,17 +111,9 @@ class LockService : AccessibilityService() {
 
     private fun recentsOwners() = setOfNotNull(launcher, "com.android.systemui")
 
-    /** The multitask button: hide everything before the previews are drawn. */
-    private fun recentsPressed(e: AccessibilityEvent) {
-        if (e.packageName?.toString() !in recentsOwners()) return
-        val said = e.text.map { it?.toString() } + e.contentDescription?.toString()
-        if (said.any { it.equals("Recents", true) || it.equals("Recent apps", true) }) blank(700)
-    }
-
     /** Where each unlocked app's card was on the recent apps screen, 0 is the left edge and 1 the right. */
     private val cards = HashMap<String, Float>()
     private var onRecents = false
-    private var blankUntil = 0L
     private val shades = ArrayList<View>()
 
     private val appNames by lazy {
@@ -132,14 +123,8 @@ class LockService : AccessibilityService() {
 
     private fun screenArea() = getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
 
-    private fun blank(ms: Long) {
-        blankUntil = Session.now() + ms
-        shade(listOf(Rect(screenArea())))
-        lookAgain(ms + 20)
-    }
-
     /**
-     * Reads the recent apps screen. Returns the parts to hide, one for each locked app's preview,
+     * Reads the recent apps screen. Returns the parts to hide, one for each app that is locked right now,
      * and works out swipes: Android never says "he swiped this app away", so a card that was in
      * the middle and is now gone was swiped.
      */
@@ -161,7 +146,7 @@ class LockService : AccessibilityService() {
             }
         }
         var empty = false
-        var readable = false
+        val every = HashSet<Rect>()
         val here = HashMap<String, Float>()
         val hide = ArrayList<Rect>()
         val screen = screenArea()
@@ -177,13 +162,17 @@ class LockService : AccessibilityService() {
             val said = listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
             if (said.any { it.equals("Close all", true) }) onRecents = true
             if (said.any { it.startsWith("No recent", true) }) empty = true
-            if (said.any { it.lowercase().substringBefore(',') in appNames }) readable = true
+            if (said.any { it.lowercase().substringBefore(',') in appNames }) {
+                val at = Rect()
+                node.getBoundsInScreen(at)
+                cardAround(node, at, wide, tall)?.let { every.add(it) }
+            }
             for ((pkg, name) in labels) {
                 if (said.any { it.equals(name, true) || it.startsWith("$name,", true) }) {
                     val at = Rect()
                     node.getBoundsInScreen(at)
                     here[pkg] = at.exactCenterX() / wide
-                    hide.add(cardAround(node, at, wide, tall))
+                    if (gate.blocked(pkg, now)) cardAround(node, at, wide, tall)?.let { hide.add(it) }
                 }
             }
         }
@@ -200,13 +189,16 @@ class LockService : AccessibilityService() {
             for ((pkg, x) in here) if (pkg in open) cards[pkg] = x
         } else cards.clear()
         if (!onRecents || empty) return emptyList()
-        // If no card can be told apart from another, hide them all.
-        if (!readable) return listOf(Rect(0, tall / 12, wide, tall * 85 / 100))
-        return hide
+        // Cards are stacked: each one lies on top of the one to its left. Only cover what shows.
+        return hide.distinct().mapNotNull { card ->
+            val over = every.filter { it != card && it.left > card.left + wide / 20 && it.left < card.right }
+            val shown = Rect(maxOf(card.left, 0), card.top, minOf(card.right, over.minOfOrNull { it.left } ?: wide, wide), card.bottom)
+            shown.takeIf { it.width() > wide / 25 }
+        }
     }
 
     /** The whole preview card that a name or icon belongs to. */
-    private fun cardAround(node: AccessibilityNodeInfo, at: Rect, wide: Int, tall: Int): Rect {
+    private fun cardAround(node: AccessibilityNodeInfo, at: Rect, wide: Int, tall: Int): Rect? {
         var n: AccessibilityNodeInfo? = node
         var steps = 0
         while (n != null && steps++ < 6) {
@@ -215,14 +207,16 @@ class LockService : AccessibilityService() {
             if (r.width() >= wide * 45 / 100 && r.width() <= wide * 95 / 100 && r.height() >= tall * 35 / 100) return r
             n = n.parent
         }
-        // Not found: hide a generous column under and around the name.
-        val half = wide * 36 / 100
-        return Rect(at.centerX() - half, tall / 10, at.centerX() + half, tall * 85 / 100)
+        // Not part of a card, so there is nothing to cover.
+        return null
     }
 
-    /** Floating mini windows of locked apps. */
+    /** Floating mini windows of apps that are locked right now. */
     private fun floating(): List<Rect> = windows
-        .filter { it.isInPictureInPictureMode && it.root?.packageName?.toString() in Session.gate.locked }
+        .filter { w ->
+            val pkg = w.root?.packageName?.toString()
+            w.isInPictureInPictureMode && pkg != null && Session.gate.blocked(pkg, Session.now())
+        }
         .map { w -> Rect().also { w.getBoundsInScreen(it) } }
 
     /** "Locked" boxes that hide previews. Touches go straight through them. */
@@ -302,7 +296,6 @@ class LockService : AccessibilityService() {
             getSystemService(KeyguardManager::class.java).isKeyguardLocked
         ) {
             patch(emptyList())
-            blankUntil = 0
             shade(emptyList())
             return uncover()
         }
@@ -321,7 +314,7 @@ class LockService : AccessibilityService() {
         }
         gate.seen(seen, now)
         val previews = readRecents(now) + floating()
-        shade(if (now < blankUntil) listOf(Rect(screenArea())) else previews)
+        shade(previews)
 
         val app = seen.firstOrNull { gate.blocked(it, now) }
         val lockUp = LockActivity.shownFor
@@ -330,7 +323,8 @@ class LockService : AccessibilityService() {
         if (app == null || lockUp == app) {
             uncover()
             if (lockUp != null) lookAgain()
-            else if (onRecents || shades.isNotEmpty()) lookAgain(250)
+            else if (onRecents) lookAgain(100)
+            else if (shades.isNotEmpty()) lookAgain(250)
             else if (gate.watching(now)) lookAgain(500)
             else if (gate.open(now).isNotEmpty()) lookAgain(2000)
             return
