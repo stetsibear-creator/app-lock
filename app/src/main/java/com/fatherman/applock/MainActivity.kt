@@ -41,6 +41,8 @@ class MainActivity : Activity() {
     private var filter = ""
     private var dialog: AlertDialog? = null
     private var editor: Editor? = null
+    /** This screen is showing unlocked right now. */
+    private var open = false
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -94,6 +96,7 @@ class MainActivity : Activity() {
             return
         }
         Session.settingsOpenUntil = Long.MAX_VALUE
+        open = true
         list.visibility = View.VISIBLE
         draw()
         editor?.render()
@@ -129,8 +132,9 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
-        // Long enough to flip a switch in the phone's settings and come back.
-        if (Session.settingsOpenUntil == Long.MAX_VALUE) Session.settingsOpenUntil = Session.now() + 60_000
+        // Leaving or closing locks it at once. Turning the phone sideways is not leaving.
+        if (open && !isChangingConfigurations) Session.settingsOpenUntil = 0
+        open = false
     }
 
     override fun onDestroy() {

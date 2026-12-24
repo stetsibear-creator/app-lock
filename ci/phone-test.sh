@@ -79,6 +79,8 @@ home; set_app --ei relock 0 >/dev/null
 # Own settings
 start $ME; ok "own settings are locked" LOCK "$(until_front LOCK 8)"; sleep 1; shot 06-own-lock
 pin 2468; ok "PIN opens own settings" SETTINGS "$(until_front SETTINGS 6)"; sleep 3; shot 07-settings
+home; start $ME; ok "own settings lock as soon as you leave" LOCK "$(until_front LOCK 8)"
+pin 2468; until_front SETTINGS 6 >/dev/null; sleep 2
 adb shell input swipe 500 1800 500 500 300; sleep 2; shot 08-apps; home
 
 # Five wrong

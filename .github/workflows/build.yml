@@ -11,6 +11,7 @@ permissions:
 # One run at a time, since they share the results branch.
 concurrency:
   group: phone-test
+  cancel-in-progress: true
 
 jobs:
   phone:
