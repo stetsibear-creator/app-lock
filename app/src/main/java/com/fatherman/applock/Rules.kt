@@ -30,6 +30,16 @@ data class Rule(val all: Boolean, val groups: List<Group>) {
         return if (all) real.all { it.met(done) } else real.any { it.met(done) }
     }
 
+    /**
+     * What to ask for right after something was finished: the first thing left in the first box that
+     * still needs doing. With "any one box" that is the box he already started.
+     */
+    fun next(done: Set<Step>): Step? {
+        val left = groups.filter { it.steps.isNotEmpty() && !it.met(done) }
+        val box = if (all) left.firstOrNull() else left.firstOrNull { g -> g.steps.any { it in done } }
+        return box?.steps?.firstOrNull { it !in done }
+    }
+
     val steps get() = groups.flatMap { it.steps }.distinct()
 
     /** A way this phone can't do right now is swapped for the app PIN, so nothing locks you out. */

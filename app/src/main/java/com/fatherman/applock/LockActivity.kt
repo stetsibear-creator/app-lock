@@ -214,7 +214,11 @@ class LockActivity : Activity() {
         finished.add(step)
         if (picked != null) minutes = picked
         closeChallenge()
-        if (rule.met(finished)) unlock() else showList()
+        if (rule.met(finished)) return unlock()
+        val next = rule.next(finished)
+        // The phone's own lock box opens over the list, so there is something behind it.
+        if (next == null || next == Step.PHONE) showList()
+        if (next != null) go(next)
     }
 
     private fun closeChallenge() {

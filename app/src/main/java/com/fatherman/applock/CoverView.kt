@@ -73,6 +73,8 @@ class CoverView(context: Context, val cover: Cover) : View(context) {
 
     private val smooth = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
 
+    fun paint(canvas: Canvas) = onDraw(canvas)
+
     override fun onDraw(canvas: Canvas) {
         cover.picture?.let { return draw(it, canvas) }
         canvas.drawPath(shape, fill)

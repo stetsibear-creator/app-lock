@@ -20,7 +20,9 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import android.util.Size
+import android.view.Choreographer
 import android.view.Gravity
+import android.view.SurfaceControl
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -74,6 +76,7 @@ class LockService : AccessibilityService() {
             val full = screenArea().let { r -> Size(r.width(), r.height()) }
             it.prepare(full, true)
             it.prepare(full, false)
+            sprites = Sprites(this, main, worker)
         }
         registerReceiver(screen, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -90,6 +93,9 @@ class LockService : AccessibilityService() {
         seals?.takeAll()
         seals = null
         pictures.clear()
+        glideUntil = 0
+        sprites?.keepOnly(emptySet())
+        sprites = null
         try {
             unregisterReceiver(screen)
         } catch (_: IllegalArgumentException) {
@@ -113,6 +119,7 @@ class LockService : AccessibilityService() {
             return
         }
         if (e.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            stopGliding()
             leaving(e)
             if (onRecents && e.packageName?.toString() == launcher) tappedAt = Session.now()
             closedAll(e)
@@ -400,6 +407,8 @@ class LockService : AccessibilityService() {
      */
     private fun readRecents(now: Long): List<Cover> {
         onRecents = false
+        val before = tracks
+        tracks = emptyList()
         val gate = Session.gate
         if (gate.locked.isEmpty()) {
             cards.clear()
@@ -420,6 +429,9 @@ class LockService : AccessibilityService() {
         val every = HashMap<Rect, Rect>()
         val here = HashMap<String, Rect>()
         val hide = LinkedHashMap<Rect, Pair<AccessibilityNodeInfo, String>>()
+        val nodes = HashMap<Rect, AccessibilityNodeInfo>()
+        // The node that carries the app's name, the smallest one on its card.
+        val named = HashMap<String, Pair<AccessibilityNodeInfo, Rect>>()
         val screen = screenArea()
         val wide = screen.width()
         val tall = screen.height()
@@ -438,21 +450,25 @@ class LockService : AccessibilityService() {
             if (said.any { it.lowercase().substringBefore(',') in appNames }) {
                 val at = Rect()
                 node.getBoundsInScreen(at)
-                cardAround(node, wide, tall)?.let { (_, card) ->
-                    val before = every[card]
-                    if (before == null || at.width() < before.width()) every[card] = at
+                cardAround(node, wide, tall)?.let { (n, card) ->
+                    val known = every[card]
+                    if (known == null || at.width() < known.width()) every[card] = at
+                    nodes[card] = n
                 }
             }
             for ((pkg, name) in labels) {
                 if (said.any { it.equals(name, true) || it.startsWith("$name,", true) }) {
                     val (n, card) = cardAround(node, wide, tall) ?: continue
                     here[pkg] = card
+                    val at = Rect().also { node.getBoundsInScreen(it) }
+                    if (named[pkg].let { it == null || at.width() < it.second.width() }) named[pkg] = node to at
                     if (gate.blocked(pkg, now) || pkg in pictures) hide.putIfAbsent(card, n to pkg)
                 }
             }
         }
         followCards(here, every.isNotEmpty(), empty && every.isEmpty(), now)
         if (!onRecents || empty) return emptyList()
+        track(before, here, nodes, named, labels, wide)
         val shapes = every.mapValues { (card, name) -> picture(card, name, wide) }
         // Cards are stacked: each one lies on top of the one to its left. Only cover what shows.
         return hide.mapNotNull { (card, what) ->
@@ -473,6 +489,104 @@ class LockService : AccessibilityService() {
                 pictures[pkg]?.takeIf { !gate.blocked(pkg, now) }?.let { Picture(it, mine.at, cardSkip()) }
             )
         }
+    }
+
+    /** An unlocked app's card, and what is needed to follow it. */
+    private class Track(
+        val app: String, val name: String, val label: AccessibilityNodeInfo, val card: AccessibilityNodeInfo,
+        val next: AccessibilityNodeInfo?, var x: Float?
+    )
+
+    private var tracks = emptyList<Track>()
+    private var sprites: Sprites? = null
+    private var glideUntil = 0L
+    private var gliding = false
+    private var covered = 0
+
+    private fun track(
+        before: List<Track>, here: Map<String, Rect>, nodes: Map<Rect, AccessibilityNodeInfo>,
+        named: Map<String, Pair<AccessibilityNodeInfo, Rect>>, labels: Map<String, String>, wide: Int
+    ) {
+        val s = sprites ?: return
+        val now = Session.now()
+        tracks = here.mapNotNull { (pkg, card) ->
+            val image = pictures[pkg] ?: return@mapNotNull null
+            if (Session.gate.blocked(pkg, now)) return@mapNotNull null
+            val (label, at) = named[pkg] ?: return@mapNotNull null
+            val shape = picture(card, at, wide)
+            // Drawn from the card in front, which stands straight and fully on the screen.
+            if (shape.slant == 0f && card.left > 0 && card.right < wide) s.prepare(pkg, Picture(image, shape.at, cardSkip()), shape.round, shape.icon)
+            val next = nodes.keys.filter { it.left > card.left + wide / 20 }.minByOrNull { it.left }
+            Track(pkg, labels[pkg] ?: pkg, label, nodes[card] ?: return@mapNotNull null, nodes[next], before.firstOrNull { it.app == pkg }?.x)
+        }
+    }
+
+    /** Cards are moving: move the pictures of unlocked apps with them. */
+    private fun glide() {
+        if (sprites == null || !onRecents || tracks.isEmpty()) return stopGliding()
+        glideUntil = SystemClock.uptimeMillis() + 2000
+        covered = 0
+        step()
+        if (!gliding) {
+            gliding = true
+            Choreographer.getInstance().postFrameCallback(frame)
+        }
+    }
+
+    private fun stopGliding() {
+        glideUntil = 0
+        sprites?.hideAll()
+    }
+
+    private val frame = object : Choreographer.FrameCallback {
+        override fun doFrame(t: Long) {
+            // The still picture has taken over, or there is nothing left to follow.
+            if (shades.isNotEmpty()) covered++
+            if (covered > 3 || !onRecents || tracks.isEmpty() || SystemClock.uptimeMillis() > glideUntil) {
+                gliding = false
+                return stopGliding()
+            }
+            step()
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+
+    private fun step() {
+        val s = sprites ?: return
+        val wide = screenArea().width()
+        val now = Session.now()
+        SurfaceControl.Transaction().use { t ->
+            for (tr in tracks) if (!follow(tr, s, t, wide, now)) {
+                tr.x = null
+                s.hide(t, tr.app)
+            }
+            t.apply()
+        }
+    }
+
+    /** Puts one picture where its card is now. False if it should not be shown. */
+    private fun follow(tr: Track, s: Sprites, t: SurfaceControl.Transaction, wide: Int, now: Long): Boolean {
+        val (w, h) = s.size(tr.app) ?: return false
+        if (Session.gate.blocked(tr.app, now) || !tr.label.refresh() || !tr.card.refresh() || !tr.card.isVisibleToUser) return false
+        // Cards get reused for other apps while sliding.
+        val said = listOfNotNull(tr.label.text?.toString(), tr.label.contentDescription?.toString())
+        if (said.none { it.equals(tr.name, true) || it.startsWith("${tr.name},", true) }) return false
+        val card = Rect().also { tr.card.getBoundsInScreen(it) }
+        if (card.top <= 0) return false
+        val shape = picture(card, Rect().also { tr.label.getBoundsInScreen(it) }, wide)
+        val scale = shape.at.height() / h.toFloat()
+        // Opening or closing, not sliding.
+        if (scale !in 0.8f..1.15f) return false
+        // A card that is partly off the screen is reported cut off, so measure from the side that shows.
+        val left = if (card.left <= 0) card.right - w * scale else card.left.toFloat()
+        val moved = left - (tr.x ?: left)
+        tr.x = left
+        if (abs(moved) > 110) return false
+        val middle = (left + w * scale / 2) / wide
+        val next = tr.next?.takeIf { it.refresh() }?.let { n -> Rect().also { n.getBoundsInScreen(it) }.left }?.takeIf { it > left + wide / 20 }
+        // Cards at the left are tilted, which a flat picture can't follow, so it fades out there.
+        s.place(t, tr.app, left + moved * 0.7f, shape.at.top.toFloat(), scale, next, ((middle - 0.30f) / 0.10f).coerceIn(0f, 1f))
+        return true
     }
 
     private class Preview(val at: Rect, val round: Float, val icon: Hole, val slant: Float)
@@ -605,6 +719,7 @@ class LockService : AccessibilityService() {
     private fun preview(over: List<Cover>) {
         val now = SystemClock.uptimeMillis()
         if (over != wanted) {
+            glide()
             shade(emptyList())
             wanted = over
             wantedAt = now
@@ -636,6 +751,7 @@ class LockService : AccessibilityService() {
 
     /** Something slid: the boxes go away at once and come back when it stops. */
     private fun moving() {
+        glide()
         shade(emptyList())
         wanted = emptyList()
     }
@@ -721,6 +837,7 @@ class LockService : AccessibilityService() {
     private fun lockNotes() {
         val open = Session.gate.open(Session.now()).toSet()
         pictures.keys.retainAll(open)
+        sprites?.keepOnly(pictures.keys)
         if (!open.containsAll(notLocked)) NoteService.live?.sweep()
         notLocked = open
     }
@@ -733,6 +850,7 @@ class LockService : AccessibilityService() {
             getSystemService(KeyguardManager::class.java).isKeyguardLocked
         ) {
             patch(emptyList())
+            onRecents = false
             moving()
             return uncover()
         }
