@@ -6,6 +6,7 @@ import android.app.AlertDialog
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
@@ -123,22 +124,25 @@ class MainActivity : Activity() {
         draw()
         rows.notifyDataSetChanged()
         NoteService.live?.sweep()
-        // The panel asking for notification access is at the top.
-        if (notesNeeded()) list.setSelection(0)
+        // The red banner is at the top.
+        if (missing().isNotEmpty()) list.setSelection(0)
     }
 
-    private fun canPost() = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+    private fun canPost() = getSystemService(NotificationManager::class.java).let {
+        it.areNotificationsEnabled() && it.getNotificationChannel("locked")?.importance != NotificationManager.IMPORTANCE_NONE
+    }
 
     private fun canRead() = getSystemService(NotificationManager::class.java)
         .isNotificationListenerAccessGranted(ComponentName(this, NoteService::class.java))
 
-    private fun notesNeeded() = store.apps.any { store.hidesNotes(it) } && !(canPost() && canRead())
-
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
-        // Refused before, so Android no longer shows the question: open the settings page instead.
-        if (code == 3 && !canPost()) startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
-        if (code == 3) draw()
+        // Refused for good: Android no longer shows the question, so open the settings page instead.
+        val refused = results.any { it != PackageManager.PERMISSION_GRANTED } &&
+            permissions.none { shouldShowRequestPermissionRationale(it) }
+        if (refused && code == 3) notificationSettings()
+        if (refused && (code == 4 || code == 5)) appInfo()
+        if (code >= 3) draw()
         editor?.render()
     }
 
@@ -168,10 +172,11 @@ class MainActivity : Activity() {
 
     private fun draw() {
         top.removeAllViews()
-        top.add(words("App Lock", 28f, bold = true))
+        val missing = missing()
+        if (missing.isNotEmpty()) top.add(banner(missing))
+        top.add(words("App Lock", 28f, bold = true), if (missing.isEmpty()) 0 else 16)
         top.add(words("Version " + packageManager.getPackageInfo(packageName, 0).longVersionCode, 14f, Look.DIM))
-        val on = serviceOn()
-        val ready = store.hasPin && on
+        val ready = store.hasPin && serviceOn()
         val count = store.apps.size
         top.add(words(
             when {
@@ -181,36 +186,6 @@ class MainActivity : Activity() {
             }, 16f, if (ready && count > 0) Look.GOOD else Look.DIM
         ), 4)
 
-        if (!store.hasPin) top.add(panel {
-            add(words("1. Choose a 4-digit PIN", 18f, bold = true))
-            add(words("It is asked instead whenever a way you picked can't be used on this phone.", 15f, Look.DIM), 4)
-            add(pill("Choose PIN", true) { choosePin() }, 12)
-        }, 16)
-        if (!on) top.add(panel {
-            add(words("2. Let App Lock see which app opens", 18f, bold = true))
-            add(words("Open the settings, find App Lock and turn it on. On Samsung phones it is usually under Installed apps.", 15f, Look.DIM), 4)
-            add(pill("Open Accessibility settings", true) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, 12)
-            add(words("Is the switch gray or blocked? Try it once, then open App info, tap the three dots at the top right and choose \"Allow restricted settings\".", 15f, Look.DIM), 12)
-            add(pill("Open App info") {
-                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-            }, 10)
-        }, 16)
-
-        if (notesNeeded()) top.add(panel {
-            add(words("Notifications are not locked yet", 18f, bold = true))
-            add(words("App Lock needs both of these to show only the app's name.", 15f, Look.DIM), 4)
-            if (!canPost()) add(pill("Let App Lock send notifications", true) {
-                if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 3)
-                else startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
-            }, 12)
-            if (!canRead()) add(pill("Let App Lock see notifications", true) {
-                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
-                    Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
-                    ComponentName(this@MainActivity, NoteService::class.java).flattenToString()
-                ))
-            }, 10)
-        }, 16)
-
         if (store.hasPin) top.add(panel {
             add(words("App Lock itself", 18f, bold = true))
             val own = pill("How to open App Lock itself") { edit(packageName, "App Lock") }
@@ -219,6 +194,99 @@ class MainActivity : Activity() {
             add(pill("Change PIN") { choosePin() }, 10)
         }, 16)
     }
+
+    /** Something that is not switched on yet, with one action per step. */
+    private class Fix(val title: String, val steps: List<String>, val button: String, val go: () -> Unit) {
+        var extra: Fix? = null
+    }
+
+    private fun missing(): List<Fix> {
+        val list = ArrayList<Fix>()
+        // Android greys out these two switches for apps installed from a file, until this is done.
+        fun grey() = Fix(
+            "Is the switch gray?",
+            listOf("Tap the switch once.", "Come back to App Lock.", "Tap \"Open App info\".",
+                "Tap the three dots at the top right.", "Tap \"Allow restricted settings\".", "Start again at step 1 above."),
+            "Open App info"
+        ) { appInfo() }
+
+        if (!store.hasPin) list.add(Fix(
+            "No PIN yet",
+            listOf("Tap \"Choose PIN\".", "Type 4 numbers.", "Tap OK.", "Type the same 4 numbers.", "Tap OK."),
+            "Choose PIN"
+        ) { choosePin() })
+
+        if (!serviceOn()) list.add(Fix(
+            "Accessibility is off, so nothing locks",
+            listOf("Tap \"Open Accessibility\".", "Tap \"Installed apps\".", "Tap \"App Lock\".",
+                "Turn the switch on.", "Tap \"Allow\".", "Come back to App Lock."),
+            "Open Accessibility"
+        ) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }.also { it.extra = grey() })
+
+        if (store.apps.any { store.hidesNotes(it) }) {
+            if (!canPost()) list.add(Fix(
+                "App Lock can't send notifications",
+                listOf("Tap \"Allow sending\".", "Tap \"Allow\"."),
+                "Allow sending"
+            ) {
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 3)
+                else notificationSettings()
+            })
+            if (!canRead()) list.add(Fix(
+                "App Lock can't see notifications, so they are not locked",
+                listOf("Tap \"Allow seeing\".", "Turn the switch on.", "Tap \"Allow\".", "Tap Back."),
+                "Allow seeing"
+            ) {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+                    Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                    ComponentName(this, NoteService::class.java).flattenToString()
+                ))
+            }.also { it.extra = grey() })
+        }
+
+        // Ways he picked that the phone can't do right now.
+        val used = (store.apps + packageName).flatMap { app -> store.rule(app).steps.map { it to app } }
+        fun uses(step: Step) = used.any { it.first == step && !canDo(step, it.second) }
+        if (used.any { it.first == Step.CODE } && !has(Manifest.permission.CAMERA)) list.add(Fix(
+            "The camera is off, so your code can't be scanned",
+            listOf("Tap \"Allow camera\".", "Tap \"While using the app\"."),
+            "Allow camera"
+        ) { requestPermissions(arrayOf(Manifest.permission.CAMERA), 4) })
+        if (used.any { it.first == Step.STEPS } && !has(Manifest.permission.ACTIVITY_RECOGNITION)) list.add(Fix(
+            "Step counting is off",
+            listOf("Tap \"Allow step counting\".", "Tap \"Allow\"."),
+            "Allow step counting"
+        ) { requestPermissions(arrayOf(Manifest.permission.ACTIVITY_RECOGNITION), 5) })
+        if (uses(Step.THUMB)) list.add(Fix(
+            "No fingerprint is saved on this phone",
+            listOf("Tap \"Open security\".", "Tap \"Fingerprints\".", "Add a fingerprint.", "Come back to App Lock."),
+            "Open security"
+        ) { startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) })
+        if (uses(Step.PHONE)) list.add(Fix(
+            "This phone has no screen lock",
+            listOf("Tap \"Open security\".", "Set a screen lock.", "Come back to App Lock."),
+            "Open security"
+        ) { startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) })
+        return list
+    }
+
+    private fun banner(missing: List<Fix>) = panel {
+        background = box(Look.OFF, 22)
+        add(words("\u26A0 Not fully set up", 22f, bold = true))
+        fun show(f: Fix, top: Int) {
+            add(words(f.title, 17f, bold = true), top)
+            f.steps.forEachIndexed { i, step -> add(words("${i + 1}. $step", 16f), 4) }
+            add(pill(f.button, true) { f.go() }, 10)
+            f.extra?.let { show(it, 14) }
+        }
+        for (f in missing) show(f, 18)
+    }
+
+    private fun appInfo() = startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+
+    private fun notificationSettings() =
+        startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
 
     private fun choosePin(first: String? = null, note: String? = null) {
         dialog?.dismiss()
