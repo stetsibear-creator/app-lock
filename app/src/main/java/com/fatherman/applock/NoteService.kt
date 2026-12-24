@@ -33,9 +33,6 @@ class NoteService : NotificationListenerService() {
         val store = Store(this)
         // Only while the app is really locked: open or not yet due, its notifications show as normal.
         if (!store.hidesNotes(app) || !Session.gate.blocked(app, Session.now())) return
-        // Calls and running controls (music, timers) are left alone: hiding them could lose a call.
-        if (!sbn.isClearable || sbn.notification.category == Notification.CATEGORY_CALL) return
-
         val manager = getSystemService(NotificationManager::class.java)
         val channel = NotificationChannel(CHANNEL, "Locked notifications", NotificationManager.IMPORTANCE_DEFAULT)
         // The app's own notification has already made its sound.
@@ -54,6 +51,14 @@ class NoteService : NotificationListenerService() {
         val tap = sbn.notification.contentIntent ?: packageManager.getLaunchIntentForPackage(app)?.let {
             PendingIntent.getActivity(this, app.hashCode(), it, PendingIntent.FLAG_IMMUTABLE)
         }
+        // Ongoing ones (calls, music, timers) can't be removed, only put away for a moment. They come
+        // back, get put away again while the app is locked, and stay once it is open.
+        val ongoing = !sbn.isClearable || sbn.notification.category == Notification.CATEGORY_CALL
+        if (ongoing) {
+            snoozeNotification(sbn.key, AWAY_MS)
+            // The stand-in was already put up for this one.
+            if (!stoodIn.add(sbn.key)) return
+        }
         manager.notify(app, ID, Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_lock)
             .setContentTitle(name)
@@ -61,18 +66,22 @@ class NoteService : NotificationListenerService() {
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
             .build())
-        cancelNotification(sbn.key)
+        if (!ongoing) cancelNotification(sbn.key)
     }
 
     companion object {
         private const val CHANNEL = "locked"
         private const val ID = 1
+        private const val AWAY_MS = 30_000L
+        private val stoodIn = HashSet<String>()
 
         var live: NoteService? = null
             private set
 
         /** Takes away the stand-in for [app]. */
-        fun clear(ctx: Context, app: String) =
+        fun clear(ctx: Context, app: String) {
+            stoodIn.removeAll { it.contains("|$app|") }
             ctx.getSystemService(NotificationManager::class.java).cancel(app, ID)
+        }
     }
 }

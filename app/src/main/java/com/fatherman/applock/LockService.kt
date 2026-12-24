@@ -1,6 +1,7 @@
 package com.fatherman.applock
 
 import android.accessibilityservice.AccessibilityService
+import android.appwidget.AppWidgetManager
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -84,8 +85,8 @@ class LockService : AccessibilityService() {
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
         if (Session.gate.locked.isEmpty()) return
         if (e.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
-            // Cards are moving: move the boxes with them.
-            if (onRecents && e.packageName?.toString() in recentsOwners()) check()
+            // Cards or home screen pages are moving: move the boxes with them.
+            if (e.packageName?.toString() in recentsOwners()) check()
             return
         }
         if (e.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
@@ -212,6 +213,49 @@ class LockService : AccessibilityService() {
         return null
     }
 
+    /** Home screen widgets of apps that are locked right now. */
+    private fun widgets(now: Long): List<Rect> {
+        if (onRecents) return emptyList()
+        val screen = screenArea()
+        // The pulled-down notification panel lies over the home screen: no boxes on top of it.
+        val panelDown = windows.any { w ->
+            w.type == AccessibilityWindowInfo.TYPE_SYSTEM &&
+                Rect().also { w.getBoundsInScreen(it) }.height() > screen.height() / 2 &&
+                w.root?.packageName?.toString() == "com.android.systemui"
+        }
+        if (panelDown) return emptyList()
+        val home = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            .mapNotNull { it.root }
+            .filter { it.packageName?.toString() == launcher }
+        if (home.isEmpty()) return emptyList()
+
+        val (shut, others) = AppWidgetManager.getInstance(this).installedProviders
+            .partition { Session.gate.blocked(it.provider.packageName, now) }
+        // A widget is only known by its name, so a name an unlocked app also uses is left alone.
+        val names = shut.map { it.loadLabel(packageManager).lowercase() }.toSet() -
+            others.map { it.loadLabel(packageManager).lowercase() }.toSet()
+        if (names.isEmpty()) return emptyList()
+
+        val found = ArrayList<Rect>()
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        home.forEach { queue.add(it) }
+        var left = 800
+        while (queue.isNotEmpty() && left-- > 0) {
+            val node = queue.removeFirst()
+            // An app icon has nothing inside it; a widget does.
+            val inside = node.childCount
+            val said = node.contentDescription?.toString()?.lowercase()
+            if (inside > 0 && node.isVisibleToUser && said != null && said in names) {
+                val at = Rect()
+                node.getBoundsInScreen(at)
+                if (at.intersect(screen)) found.add(at)
+                continue
+            }
+            for (i in 0 until inside) node.getChild(i)?.let { queue.add(it) }
+        }
+        return found
+    }
+
     /** Floating mini windows of apps that are locked right now. */
     private fun floating(): List<Rect> = windows
         .filter { w ->
@@ -325,7 +369,7 @@ class LockService : AccessibilityService() {
             seen.add(coveredApp)
         }
         gate.seen(seen, now)
-        val previews = readRecents(now) + floating()
+        val previews = readRecents(now) + widgets(now) + floating()
         shade(previews)
 
         val app = seen.firstOrNull { gate.blocked(it, now) }
