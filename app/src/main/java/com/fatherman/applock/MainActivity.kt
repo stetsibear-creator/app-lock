@@ -1,10 +1,14 @@
 package com.fatherman.applock
 
+import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Intent
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.telecom.TelecomManager
@@ -118,10 +122,23 @@ class MainActivity : Activity() {
         Session.load(this)
         draw()
         rows.notifyDataSetChanged()
+        NoteService.live?.sweep()
+        // The panel asking for notification access is at the top.
+        if (notesNeeded()) list.setSelection(0)
     }
+
+    private fun canPost() = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+
+    private fun canRead() = getSystemService(NotificationManager::class.java)
+        .isNotificationListenerAccessGranted(ComponentName(this, NoteService::class.java))
+
+    private fun notesNeeded() = store.apps.any { store.hidesNotes(it) } && !(canPost() && canRead())
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
+        // Refused before, so Android no longer shows the question: open the settings page instead.
+        if (code == 3 && !canPost()) startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+        if (code == 3) draw()
         editor?.render()
     }
 
@@ -175,6 +192,21 @@ class MainActivity : Activity() {
             add(words("Is the switch gray or blocked? Try it once, then open App info, tap the three dots at the top right and choose \"Allow restricted settings\".", 15f, Look.DIM), 12)
             add(pill("Open App info") {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            }, 10)
+        }, 16)
+
+        if (notesNeeded()) top.add(panel {
+            add(words("Notifications are not locked yet", 18f, bold = true))
+            add(words("App Lock needs both of these to show only the app's name.", 15f, Look.DIM), 4)
+            if (!canPost()) add(pill("Let App Lock send notifications", true) {
+                if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 3)
+                else startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+            }, 12)
+            if (!canRead()) add(pill("Let App Lock see notifications", true) {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+                    Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                    ComponentName(this@MainActivity, NoteService::class.java).flattenToString()
+                ))
             }, 10)
         }, 16)
 
@@ -259,6 +291,7 @@ class MainActivity : Activity() {
         val now = store.apps
         if (e.pkg !in now) return edit(e.pkg, e.name)
         store.apps = now - e.pkg
+        NoteService.clear(this, e.pkg)
         Session.load(this)
         draw()
         rows.notifyDataSetChanged()

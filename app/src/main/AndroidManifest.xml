@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Only asked for if you tick "lock its notifications too". -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Only asked for if you choose "scan my saved code" or "walk steps". -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
@@ -59,6 +61,16 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/lock_service" />
+        </service>
+
+        <service
+            android:name=".NoteService"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
         </service>
     </application>
 </manifest>

@@ -70,9 +70,10 @@ class LockActivity : Activity() {
         pauseDone = false
         val only = rule.steps.singleOrNull()
         when {
+            // A thumbprint, if it is one of the ways, always comes first and listens by itself.
+            Step.THUMB in rule.steps -> showThumb()
             quick() && Step.PIN in rule.steps -> showPin()
-            quick() && Step.THUMB in rule.steps -> showThumb()
-            only != null && only != Step.THUMB && only != Step.PHONE -> go(only)
+            only != null && only != Step.PHONE -> go(only)
             else -> showList()
         }
     }
@@ -134,7 +135,7 @@ class LockActivity : Activity() {
             pad = p
             add(p, 22)
             var top = 26
-            if (quick()) for (s in rule.steps.filter { it != Step.PIN }) {
+            if (quick()) for (s in rule.steps.filter { it != Step.PIN && it != Step.THUMB }) {
                 button(label(s), true, top) { ask(s) }
                 top = 12
             } else if (rule.steps.size > 1) {
@@ -144,6 +145,7 @@ class LockActivity : Activity() {
             button("Don't open it", false, top) { leave() }
         }
         showWait()
+        if (quick() && Step.THUMB in rule.steps) ask(Step.THUMB)
     }
 
     private fun showThumb() {
@@ -157,7 +159,7 @@ class LockActivity : Activity() {
             if (quick()) for (s in rule.steps.filter { it != Step.THUMB }) {
                 button(label(s), false, 12) { ask(s) }
             } else if (rule.steps.size > 1) {
-                button("Back to the list", false, 12) { showList() }
+                button("Other ways", false, 12) { showList() }
             }
             button("Don't open it", false, 12) { leave() }
         }
@@ -243,8 +245,7 @@ class LockActivity : Activity() {
 
     /** Starts listening for a thumb by itself. The phone lock box only comes when asked for. */
     private fun autoAsk() {
-        if (asked) return
-        if (Step.THUMB in rule.steps && (quick() || rule.steps.size == 1)) ask(Step.THUMB)
+        if (!asked && current == Step.THUMB && Step.THUMB !in finished) ask(Step.THUMB)
     }
 
     override fun onStop() {
@@ -400,6 +401,7 @@ class LockActivity : Activity() {
         val now = Session.now()
         if (app == packageName) Session.settingsOpenUntil = Long.MAX_VALUE
         else Session.gate.unlock(app, now, minutes?.let { now + it * 60_000L } ?: Long.MAX_VALUE)
+        NoteService.clear(this, app)
         LockService.live?.unlocked()
         finishAndRemoveTask()
     }

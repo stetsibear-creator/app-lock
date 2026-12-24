@@ -26,6 +26,11 @@ class Store(ctx: Context) {
         e.apply()
     }
 
+    /** Show only the app's name in its notifications. Off unless ticked. */
+    fun hidesNotes(app: String) = p.getBoolean("notes:$app", false)
+
+    fun setHidesNotes(app: String, on: Boolean) = p.edit().putBoolean("notes:$app", on).apply()
+
     fun num(app: String, n: Num) = n.read(option(app, n.name))
 
     fun code(app: String): String =
@@ -55,7 +60,7 @@ class Store(ctx: Context) {
     /** Drops everything chosen for [app], so turning its lock on starts from the same settings every time. */
     fun forget(app: String) {
         val e = p.edit()
-        for (key in listOf("rule", "relock", "sentence", "accuracy", "code")) e.remove("$key:$app")
+        for (key in listOf("rule", "relock", "sentence", "accuracy", "code", "notes")) e.remove("$key:$app")
         for (key in p.all.keys) if (key.startsWith("opt:$app:")) e.remove(key)
         e.apply()
     }

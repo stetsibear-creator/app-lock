@@ -11,6 +11,7 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -40,6 +41,7 @@ class Editor(private val act: Activity, private val app: String, private val nam
     private var every: Boolean
     private val boxes: MutableList<Box>
     private var relock = store.relock(app)
+    private var notes = store.hidesNotes(app)
     private var sentence = store.sentence(app)
     private var percent = store.accuracy(app)
     private var code = if (starting) "" else store.code(app)
@@ -171,6 +173,18 @@ class Editor(private val act: Activity, private val app: String, private val nam
                 line()
                 timing("After the phone locks", "Screen off", relock.screen, 0) { relock = relock.copy(screen = it) }
                 add(act.words("Whichever happens first locks it.", 14f, Look.DIM), 8)
+            }
+            card {
+                val flip = {
+                    notes = !notes
+                    render()
+                }
+                val tick = CheckBox(act)
+                tick.isChecked = notes
+                tick.buttonTintList = ColorStateList.valueOf(Look.TEXT)
+                tick.contentDescription = "Lock its notifications too"
+                tick.setOnClickListener { flip() }
+                row("Lock its notifications too", "They show only the app's name, none of the content", tick, "notes") { flip() }
             }
         }
 
@@ -553,6 +567,8 @@ class Editor(private val act: Activity, private val app: String, private val nam
         store.setOptions(app, changed)
         if (!own) {
             store.setRelock(app, relock)
+            store.setHidesNotes(app, notes)
+            if (!notes) NoteService.clear(act, app)
             store.apps = store.apps + app
         }
         done()
