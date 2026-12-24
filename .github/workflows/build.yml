@@ -57,7 +57,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          ! grep '^FAIL' out/results.txt
+          if grep '^FAIL' out/results.txt; then exit 1; fi
           grep -q '^PASS no crashes' out/results.txt
           cp app/build/outputs/apk/release/app-release.apk AppLock.apk
           gh release delete latest --yes --cleanup-tag || true
