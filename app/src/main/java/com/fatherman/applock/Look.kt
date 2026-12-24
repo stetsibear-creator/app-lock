@@ -77,7 +77,7 @@ object Look {
     }
 }
 
-/** A large switch: green when on, red when off. */
+/** A switch: green when on, red when off. */
 class Toggle(context: Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
@@ -95,14 +95,14 @@ class Toggle(context: Context) : View(context) {
 
     private fun d(v: Int) = v * resources.displayMetrics.density
 
-    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(d(84).toInt(), d(56).toInt())
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(d(64).toInt(), d(48).toInt())
 
     override fun onDraw(c: Canvas) {
-        val left = (width - d(76)) / 2
-        val top = (height - d(42)) / 2
+        val left = (width - d(54)) / 2
+        val top = (height - d(30)) / 2
         paint.color = if (isOn) Look.ON else Look.OFF
-        c.drawRoundRect(left, top, left + d(76), top + d(42), d(21), d(21), paint)
+        c.drawRoundRect(left, top, left + d(54), top + d(30), d(15), d(15), paint)
         paint.color = Look.TEXT
-        c.drawCircle(if (isOn) left + d(55) else left + d(21), top + d(21), d(17), paint)
+        c.drawCircle(if (isOn) left + d(39) else left + d(15), top + d(15), d(12), paint)
     }
 }

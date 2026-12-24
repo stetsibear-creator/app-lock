@@ -43,6 +43,8 @@ class Editor(private val act: Activity, private val app: String, private val nam
     private var way: Step? = null
     private var mainY = 0
     private var fresh = false
+    /** The "Lock it again" drop-down is open. */
+    private var locking = false
 
     private var dialog: AlertDialog? = null
     private var scanner: CodeScanner? = null
@@ -150,15 +152,20 @@ class Editor(private val act: Activity, private val app: String, private val nam
         if (own) {
             add(act.words("App Lock always locks as soon as you leave it.", 14f, Look.DIM), 18)
         } else {
-            section("Lock it again")
             card {
+                row("Lock it again", relockWords(), act.words(if (locking) "\u25B4" else "\u25BE", 22f, Look.DIM), "relock") {
+                    locking = !locking
+                    render()
+                }
+                if (!locking) return@card
+                line()
                 timing("After I leave it", "I haven't been back to it", relock.leave, 5) { relock = relock.copy(leave = it) }
                 line()
                 timing("After I swipe it away", "From the recent apps screen. It may miss sometimes.", relock.swipe, 0) { relock = relock.copy(swipe = it) }
                 line()
                 timing("After the phone locks", "Screen off", relock.screen, 0) { relock = relock.copy(screen = it) }
+                add(act.words("Whichever happens first locks it.", 14f, Look.DIM), 8)
             }
-            add(act.words("Whichever happens first locks it.", 14f, Look.DIM), 8)
         }
 
         if (problem.isNotEmpty()) add(act.words(problem, 16f, Look.OFF), 14)
@@ -303,6 +310,16 @@ class Editor(private val act: Activity, private val app: String, private val nam
         Step.LETTERS -> "${num(Num.LETTERS_COUNT)} letters"
     }
 
+    private fun relockWords(): String {
+        fun part(ms: Long, what: String) = when {
+            ms < 0 -> null
+            ms == 0L -> what
+            else -> "${ms / 60_000L} min after $what"
+        }
+        val on = listOfNotNull(part(relock.leave, "leaving"), part(relock.swipe, "swiping away"), part(relock.screen, "phone lock"))
+        return if (on.isEmpty()) "Never. Turn something on." else on.joinToString(", or ").replaceFirstChar { it.uppercase() }
+    }
+
     // ---- The pieces the pages are made of ----
 
     private fun LinearLayout.header(title: String, sub: String, icon: Boolean = false, back: () -> Unit) {
@@ -389,10 +406,12 @@ class Editor(private val act: Activity, private val app: String, private val nam
                 pick(i)
                 render()
             }
-            b.textSize = 14f
+            b.textSize = 13f
+            b.minHeight = 0
+            b.minimumHeight = 0
             b.setPadding(act.dp(4), 0, act.dp(4), 0)
             TestHooks.mark(b, label)
-            r.addView(b, LinearLayout.LayoutParams(0, act.dp(50), 1f).also { if (i > 0) it.marginStart = act.dp(8) })
+            r.addView(b, LinearLayout.LayoutParams(0, act.dp(36), 1f).also { if (i > 0) it.marginStart = act.dp(8) })
         }
         add(r, 8)
     }
@@ -405,24 +424,24 @@ class Editor(private val act: Activity, private val app: String, private val nam
         }
         val r = LinearLayout(act)
         r.gravity = Gravity.CENTER_VERTICAL
-        r.minimumHeight = act.dp(64)
+        r.minimumHeight = act.dp(48)
         r.addView(act.words(label, 16f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         fun key(text: String, says: String, tap: () -> Unit) {
-            val k = act.words(text, 24f)
+            val k = act.words(text, 18f)
             k.gravity = Gravity.CENTER
-            k.background = act.box(Look.RAISED, 24)
+            k.background = act.box(Look.RAISED, 17)
             k.contentDescription = says
             k.setOnClickListener { tap() }
-            r.addView(k, LinearLayout.LayoutParams(act.dp(48), act.dp(48)))
+            r.addView(k, LinearLayout.LayoutParams(act.dp(34), act.dp(34)))
         }
         key("\u2212", "Less: $label") { change(value - by) }
-        val shown = act.words(value.toString(), 20f, bold = true)
+        val shown = act.words(value.toString(), 17f, bold = true)
         shown.gravity = Gravity.CENTER
         shown.contentDescription = "$label: $value. Tap to type."
         shown.setOnClickListener {
             askText("$label ($min to $max)", value.toString(), true) { typed -> typed.toIntOrNull()?.let { set(it.coerceIn(min, max)) } }
         }
-        r.addView(shown, LinearLayout.LayoutParams(act.dp(56), act.dp(48)))
+        r.addView(shown, LinearLayout.LayoutParams(act.dp(48), act.dp(34)))
         key("+", "More: $label") { change(value + by) }
         add(r)
     }
