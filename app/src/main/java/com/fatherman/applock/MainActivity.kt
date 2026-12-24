@@ -287,7 +287,9 @@ class MainActivity : Activity() {
             val row = old as? LinearLayout ?: LinearLayout(this@MainActivity).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(64)
-                addView(ImageView(context), LinearLayout.LayoutParams(dp(40), dp(40)))
+                // The pin star stays at the far left, well away from the switch.
+                addView(words("", 24f).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(40), dp(48)))
+                addView(ImageView(context), LinearLayout.LayoutParams(dp(40), dp(40)).also { it.marginStart = dp(6) })
                 val text = LinearLayout(context)
                 text.orientation = LinearLayout.VERTICAL
                 text.addView(words("", 17f))
@@ -295,18 +297,17 @@ class MainActivity : Activity() {
                 addView(text, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also {
                     it.marginStart = dp(14)
                 })
-                addView(words("", 24f).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(48), dp(48)))
                 addView(Switch(context).apply { isFocusable = false })
             }
             val e = shown[i]
-            (row.getChildAt(0) as ImageView).setImageDrawable(e.icon)
+            (row.getChildAt(1) as ImageView).setImageDrawable(e.icon)
             val locked = e.pkg in store.apps
-            val text = row.getChildAt(1) as LinearLayout
+            val text = row.getChildAt(2) as LinearLayout
             (text.getChildAt(0) as TextView).text = e.name
             val how = text.getChildAt(1) as TextView
             how.text = if (locked) store.rule(e.pkg).words() else ""
             how.visibility = if (locked) View.VISIBLE else View.GONE
-            val star = row.getChildAt(2) as TextView
+            val star = row.getChildAt(0) as TextView
             val up = e.pkg in store.pinned
             star.text = if (up) "\u2605" else "\u2606"
             star.setTextColor(if (up) Look.TEXT else Look.DIM)
