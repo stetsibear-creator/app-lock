@@ -15,8 +15,8 @@ import java.util.concurrent.Executor
 import java.util.function.IntConsumer
 
 /**
- * Puts "Locked" inside an app's own window. Android photographs the window with it when the app is
- * left, so the picture on the recent apps screen is "Locked" itself: it slides, tilts and shrinks
+ * Puts a dark page, with or without the word "Locked", inside an app's own window. Android photographs the window with it when the app is
+ * left, so the picture on the recent apps screen is that page: it slides, tilts and shrinks
  * with its card and can't lie over anything else.
  */
 @TargetApi(34)
@@ -24,7 +24,7 @@ class Seals(private val service: AccessibilityService) {
     private class One(val app: String, val size: Size, val sc: SurfaceControl, var before: One?)
 
     private val up = HashMap<Int, One>()
-    private val pictures = HashMap<Size, HardwareBuffer>()
+    private val pages = HashMap<Pair<Size, Boolean>, HardwareBuffer>()
 
     /** Newer Android tells whether it worked. */
     private val withAnswer = try {
@@ -41,7 +41,7 @@ class Seals(private val service: AccessibilityService) {
     fun apps() = up.values.mapTo(HashSet()) { it.app }
 
     /** Made ahead of time, so sealing is instant. */
-    fun prepare(size: Size) = pictures.getOrPut(size) {
+    fun prepare(size: Size, word: Boolean) = pages.getOrPut(size to word) {
         val b = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
         c.drawColor(Look.SURFACE)
@@ -50,11 +50,11 @@ class Seals(private val service: AccessibilityService) {
         p.textAlign = Paint.Align.CENTER
         // The picture is shown at a bit over half size.
         p.textSize = 32f * service.resources.displayMetrics.scaledDensity
-        c.drawText("Locked", size.width / 2f, size.height / 2f - (p.ascent() + p.descent()) / 2, p)
+        if (word) c.drawText("Locked", size.width / 2f, size.height / 2f - (p.ascent() + p.descent()) / 2, p)
         b.copy(Bitmap.Config.HARDWARE, false).hardwareBuffer
     }
 
-    fun put(app: String, window: Int, size: Size, worked: () -> Unit) {
+    fun put(app: String, window: Int, size: Size, word: Boolean, worked: () -> Unit) {
         // One of the wrong size stays until the new one is in place.
         val old = up.remove(window)
         try {
@@ -63,7 +63,7 @@ class Seals(private val service: AccessibilityService) {
             val one = One(app, size, sc, old)
             up[window] = one
             SurfaceControl.Transaction().use { t ->
-                t.setBuffer(sc, prepare(size))
+                t.setBuffer(sc, prepare(size, word))
                 t.setOpaque(sc, true)
                 t.setPosition(sc, 0f, 0f)
                 t.setLayer(sc, 1_000_000)

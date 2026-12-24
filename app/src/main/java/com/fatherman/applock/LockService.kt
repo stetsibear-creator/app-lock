@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Build
@@ -20,12 +21,14 @@ import android.util.Log
 import android.util.Size
 import android.view.Gravity
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.FrameLayout
 import android.widget.TextView
+import java.util.concurrent.Executors
 
 /**
  * Watches which app comes to the front. A locked one is covered at once, then the lock screen opens
@@ -65,7 +68,11 @@ class LockService : AccessibilityService() {
     override fun onServiceConnected() {
         live = this
         Session.load(this)
-        if (Build.VERSION.SDK_INT >= 34) seals = Seals(this).also { it.prepare(screenArea().let { r -> Size(r.width(), r.height()) }) }
+        if (Build.VERSION.SDK_INT >= 34) seals = Seals(this).also { 
+            val full = screenArea().let { r -> Size(r.width(), r.height()) }
+            it.prepare(full, true)
+            it.prepare(full, false)
+        }
         registerReceiver(screen, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_USER_PRESENT)
@@ -80,6 +87,7 @@ class LockService : AccessibilityService() {
         unlocked()
         seals?.takeAll()
         seals = null
+        pictures.clear()
         try {
             unregisterReceiver(screen)
         } catch (_: IllegalArgumentException) {
@@ -114,7 +122,7 @@ class LockService : AccessibilityService() {
 
     private var seals: Seals? = null
 
-    /** Apps whose picture on the recent apps screen is "Locked" itself, so no box is needed. */
+    /** Apps whose picture on the recent apps screen says "Locked" itself, so no box is needed. */
     private val sealed = HashSet<String>()
 
     private class Front(val app: String, val window: Int, val size: Size)
@@ -143,8 +151,59 @@ class LockService : AccessibilityService() {
         }
     }
 
-    private fun seal(f: Front, inTime: Boolean) {
-        seals?.put(f.app, f.window, f.size) { if (inTime) sealed.add(f.app) }
+    /**
+     * The last screen of apps that are not locked, by app. Kept in memory only, and thrown away the
+     * moment the app locks. The recent apps screen shows it over the dark page saved by Android.
+     */
+    private val pictures = HashMap<String, Bitmap>()
+    private val worker by lazy { Executors.newSingleThreadExecutor() }
+
+    private fun seal(f: Front, word: Boolean) {
+        seals?.put(f.app, f.window, f.size, word) { if (word) sealed.add(f.app) }
+    }
+
+    /** He is leaving these while they are still unlocked: keep a picture, then put the dark page in. */
+    private fun sealLeaving(left: List<Front>) {
+        for (f in left) {
+            val word = Session.gate.leaveLocks(f.app)
+            val biggest = left.filter { it.app == f.app }.maxByOrNull { it.size.width * it.size.height }
+            // The app handles these in order, so the picture is taken without the page.
+            if (!word && f === biggest) shoot(f)
+            seal(f, word)
+        }
+    }
+
+    private fun shoot(f: Front) {
+        takeScreenshotOfWindow(f.window, worker, object : TakeScreenshotCallback {
+            override fun onSuccess(shot: ScreenshotResult) {
+                val small = try {
+                    shot.hardwareBuffer.use { b ->
+                        Bitmap.wrapHardwareBuffer(b, shot.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false)
+                            ?.let { Bitmap.createScaledBitmap(it, it.width * 2 / 3, it.height * 2 / 3, true) }
+                    }
+                } catch (t: Throwable) {
+                    Log.w(TAG, "no picture of ${f.app}", t)
+                    null
+                } ?: return
+                main.post {
+                    if (small.height > small.width && f.app in Session.gate.open(Session.now())) {
+                        pictures[f.app] = small
+                        lookAgain(50)
+                    }
+                }
+            }
+
+            // Apps that forbid pictures, like banks, stay a dark page.
+            override fun onFailure(code: Int) {
+                Log.i(TAG, "no picture of ${f.app}: $code")
+            }
+        })
+    }
+
+    /** How much of the top of an app its card leaves out: the status bar. */
+    private fun cardSkip(): Float {
+        val m = getSystemService(WindowManager::class.java).maximumWindowMetrics
+        return m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top / m.bounds.height().toFloat()
     }
 
     /** Home or recent apps was pressed: seal the app before Android takes its picture. */
@@ -154,7 +213,9 @@ class LockService : AccessibilityService() {
         val said = (e.text.map { it?.toString() } + e.contentDescription?.toString()).filterNotNull().map { it.trim().lowercase() }
         if (said.none { it in LEAVE || it.startsWith("recent") } && !panelDown()) return
         val now = Session.now()
-        fronts.filter { !s.has(it.window, it.size) }.forEach { seal(it, true) }
+        val (shut, left) = fronts.filter { !s.has(it.window, it.size) }.partition { Session.gate.blocked(it.app, now) }
+        shut.forEach { seal(it, true) }
+        sealLeaving(left)
         leavingUntil = now + 600
         lookAgain(100)
     }
@@ -181,10 +242,11 @@ class LockService : AccessibilityService() {
                 fronts.filter { it.app == app && !s.has(it.window, it.size) }.forEach { seal(it, true) }
             } else if (away) {
                 // Only when leaving. An app that is just opening must not flash "Locked".
-                if (app in alone) fronts.filter { it.app == app && !s.has(it.window, it.size) }.forEach { seal(it, false) }
+                if (app in alone) sealLeaving(fronts.filter { it.app == app && !s.has(it.window, it.size) })
             } else if (now >= leavingUntil) {
                 s.take(app)
                 sealed.remove(app)
+                pictures.remove(app)
             }
             goneAt.remove(app)
         }
@@ -250,7 +312,7 @@ class LockService : AccessibilityService() {
         // Each card's box, with the smallest thing on it that carries the app's name: its icon.
         val every = HashMap<Rect, Rect>()
         val here = HashMap<String, Float>()
-        val hide = LinkedHashMap<Rect, AccessibilityNodeInfo>()
+        val hide = LinkedHashMap<Rect, Pair<AccessibilityNodeInfo, String>>()
         val screen = screenArea()
         val wide = screen.width()
         val tall = screen.height()
@@ -279,7 +341,8 @@ class LockService : AccessibilityService() {
                     val at = Rect()
                     node.getBoundsInScreen(at)
                     here[pkg] = at.exactCenterX() / wide
-                    if (gate.blocked(pkg, now) && pkg !in sealed) cardAround(node, wide, tall)?.let { (n, card) -> hide.putIfAbsent(card, n) }
+                    if (if (gate.blocked(pkg, now)) pkg !in sealed else pkg in pictures)
+                        cardAround(node, wide, tall)?.let { (n, card) -> hide.putIfAbsent(card, n to pkg) }
                 }
             }
         }
@@ -298,7 +361,8 @@ class LockService : AccessibilityService() {
         if (!onRecents || empty) return emptyList()
         val shapes = every.mapValues { (card, name) -> picture(card, name, wide) }
         // Cards are stacked: each one lies on top of the one to its left. Only cover what shows.
-        return hide.mapNotNull { (card, node) ->
+        return hide.mapNotNull { (card, what) ->
+            val (node, pkg) = what
             val mine = shapes[card] ?: picture(card, card, wide)
             val over = shapes.filterKeys { it != card && it.left > card.left + wide / 20 && it.left < card.right }.values
             val holes = listOf(mine.icon) + over.flatMap { listOf(Hole(it.at, it.round), it.icon) }
@@ -311,7 +375,8 @@ class LockService : AccessibilityService() {
             val spare = dp(2f).toInt()
             Cover(
                 area, Rect(mine.at).apply { inset(spare, spare) }, mine.round,
-                holes.map { Hole(Rect(it.at).apply { inset(-spare, -spare) }, it.round + spare) }, mine.slant
+                holes.map { Hole(Rect(it.at).apply { inset(-spare, -spare) }, it.round + spare) }, mine.slant,
+                pictures[pkg]?.takeIf { !gate.blocked(pkg, now) }?.let { Picture(it, mine.at, cardSkip()) }
             )
         }
     }
@@ -547,6 +612,7 @@ class LockService : AccessibilityService() {
     /** When one of them locks, its notifications that are already showing get swapped. */
     private fun lockNotes() {
         val open = Session.gate.open(Session.now()).toSet()
+        pictures.keys.retainAll(open)
         if (!open.containsAll(notLocked)) NoteService.live?.sweep()
         notLocked = open
     }

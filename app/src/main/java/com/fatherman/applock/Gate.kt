@@ -45,6 +45,9 @@ class Gate(var locked: Set<String> = emptySet(), var relockMs: Long = 0) {
     /** Apps that are still unlocked. */
     fun open(now: Long): List<String> = passes.filter { !over(it.key, it.value, now) }.keys.toList()
 
+    /** Set to lock right away on leaving. */
+    fun leaveLocks(pkg: String) = ruleFor(pkg).leave == 0L
+
     fun swipeLocks(pkg: String) = ruleFor(pkg).swipe >= 0
 
     /** He swiped it off the recent apps screen. */
