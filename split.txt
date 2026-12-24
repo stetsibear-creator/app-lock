@@ -1,0 +1,12 @@
+    splitscreen
+      moveToSideStage <taskId> <SideStagePosition>
+        Move a task with given id in split-screen mode.
+      setSideStagePosition <SideStagePosition>
+        Sets the position of the side-stage.
+      switchSplitPosition
+        Reverses the split.
+      exitSplitScreen <taskId>
+        Exits split screen and leaves the provided split task on top.
+    transitions
+    help
+        Print this help text.

@@ -1,0 +1,58 @@
+12-24 10:12:07.048  2167  2167 I AppLock : covered com.android.settings
+12-24 10:12:08.996  2167  2167 I AppLock : lock screen up for com.android.settings
+12-24 10:12:14.998  2167  2167 I AppLock : covered com.android.settings
+12-24 10:12:16.802  2167  2167 I AppLock : lock screen up for com.android.settings
+12-24 10:12:26.964  2167  2167 I AppLock : covered com.android.settings
+12-24 10:12:28.735  2167  2167 I AppLock : lock screen up for com.android.settings
+12-24 10:12:34.137  2167  2167 I AppLock : covered com.android.settings
+12-24 10:12:35.532  2167  2167 I AppLock : lock screen up for com.android.settings
+12-24 10:12:42.823  2167  2167 I AppLock : covered com.android.settings
+12-24 10:12:44.984  2167  2167 I AppLock : lock screen up for com.android.settings
+12-24 10:12:48.385  2167  2167 I AppLock : covered part of the screen Rect(1028, 0 - 2108, 2400)
+12-24 10:12:49.151  2167  2167 I AppLock : covered com.android.settings
+12-24 10:12:50.212  2167  2167 I AppLock : lock screen up for com.android.settings
+12-24 10:14:10.377  2167  2167 I AppLock : covered com.android.settings
+12-24 10:14:15.817  2167  2167 I AppLock : lock screen up for com.fatherman.applock
+12-24 10:14:27.855  2167  2167 I AppLock : lock screen up for com.fatherman.applock
+12-24 10:14:38.895  2167  2167 I AppLock : covered com.android.settings
+12-24 10:14:40.561  2167  2167 I AppLock : lock screen up for com.android.settings
+12-24 10:15:43.953  6578  6578 I AppLock : covered com.android.settings
+12-24 10:15:47.206  6578  6578 I AppLock : lock screen up for com.android.settings
+12-24 10:15:55.808  6578  6578 I AppLock : covered com.android.settings
+12-24 10:15:57.845  6578  6578 I AppLock : lock screen up for com.android.settings
+12-24 10:16:12.888  6578  6578 I AppLock : covered com.android.settings
+12-24 10:16:14.123  6578  6578 I AppLock : lock screen up for com.android.settings
+12-24 10:16:28.366  6578  6578 I AppLock : covered com.google.android.youtube on tap
+12-24 10:16:31.505  6578  6578 I AppLock : covered com.google.android.youtube
+12-24 10:16:32.711  6578  6578 I AppLock : lock screen up for com.google.android.youtube
+12-24 10:16:53.584  6578  6578 I AppLock : covered com.google.android.youtube on tap
+12-24 10:16:56.655  6578  6578 I AppLock : lock screen up for com.google.android.youtube
+12-24 10:17:07.415  6578  6578 I AppLock : covered com.android.settings
+12-24 10:17:09.394  6578  6578 I AppLock : lock screen up for com.android.settings
+12-24 10:18:17.150  6578  6578 I AppLock : covered com.android.settings
+12-24 10:18:18.129  6578  6578 I AppLock : lock screen up for com.android.settings
+12-24 10:19:01.690  6578  6578 I AppLock : covered com.android.settings
+12-24 10:19:03.920  6578  6578 I AppLock : lock screen up for com.android.settings
+12-24 10:20:05.200  6578  6578 I AppLock : covered com.android.settings
+12-24 10:20:06.142  6578  6578 I AppLock : lock screen up for com.android.settings
+12-24 10:20:11.880  6578  6578 I AppLock : covered com.android.settings
+12-24 10:20:13.757  6578  6578 I AppLock : lock screen up for com.android.settings
+12-24 10:20:39.624  6578  6578 I AppLock : covered com.android.settings
+12-24 10:20:41.164  6578  6578 I AppLock : lock screen up for com.android.settings
+12-24 10:20:49.596  6578  6578 I AppLock : covered com.android.settings
+12-24 10:20:51.532  6578  6578 I AppLock : lock screen up for com.android.settings
+12-24 10:20:52.033  6578  9929 I AppLock : camera picture 640x480
+12-24 10:21:06.065  6578  6578 I AppLock : covered com.android.settings
+12-24 10:21:08.255  6578  6578 I AppLock : lock screen up for com.android.settings
+12-24 10:21:27.933  6578  6578 I AppLock : covered com.android.settings
+12-24 10:21:29.560  6578  6578 I AppLock : lock screen up for com.android.settings
+12-24 10:21:52.940  6578  6578 I AppLock : lock screen up for com.fatherman.applock
+12-24 10:22:38.945  6578  6578 I AppLock : covered com.google.android.deskclock
+12-24 10:22:39.661  6578  6578 I AppLock : lock screen up for com.google.android.deskclock
+12-24 10:22:47.610  6578  6578 I AppLock : covered com.android.settings
+12-24 10:22:48.794  6578  6578 I AppLock : lock screen up for com.android.settings
+12-24 10:23:01.133  6578  6578 I AppLock : covered com.android.settings
+12-24 10:23:02.102  6578  6578 I AppLock : lock screen up for com.android.settings
+12-24 10:23:06.466  6578  6578 I AppLock : covered com.android.settings
+12-24 10:23:07.190  6578  6578 I AppLock : lock screen up for com.android.settings
+12-24 10:23:11.305  6578  6578 I AppLock : covered part of the screen Rect(276, 692 - 853, 1772)

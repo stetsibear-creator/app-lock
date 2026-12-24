@@ -1,0 +1,106 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.9/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:buildKotlinToolingMetadata
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preReleaseBuild UP-TO-DATE
+> Task :app:generateReleaseResValues
+> Task :app:checkReleaseAarMetadata
+> Task :app:mapReleaseSourceSetPaths
+> Task :app:generateReleaseResources
+> Task :app:packageReleaseResources
+> Task :app:mergeReleaseResources
+> Task :app:createReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksRelease
+> Task :app:parseReleaseLocalResources
+> Task :app:processReleaseMainManifest
+> Task :app:processReleaseManifest
+> Task :app:preReleaseUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileRelease
+> Task :app:javaPreCompileReleaseUnitTest
+> Task :app:processReleaseManifestForPackage
+> Task :app:mergeReleaseJniLibFolders
+> Task :app:mergeReleaseNativeLibs NO-SOURCE
+> Task :app:stripReleaseDebugSymbols NO-SOURCE
+> Task :app:extractReleaseNativeSymbolTables NO-SOURCE
+> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:desugarReleaseFileDependencies
+> Task :app:checkReleaseDuplicateClasses
+> Task :app:mergeReleaseStartupProfile
+> Task :app:mergeReleaseArtProfile
+> Task :app:mergeReleaseShaders
+> Task :app:compileReleaseShaders NO-SOURCE
+> Task :app:generateReleaseAssets UP-TO-DATE
+> Task :app:mergeReleaseAssets
+> Task :app:compressReleaseAssets
+> Task :app:processReleaseResources
+> Task :app:extractReleaseVersionControlInfo
+> Task :app:collectReleaseDependencies
+> Task :app:sdkReleaseDependencyData
+> Task :app:validateSigningRelease
+> Task :app:writeReleaseAppMetadata
+> Task :app:optimizeReleaseResources
+> Task :app:writeReleaseSigningConfigVersions
+> Task :app:preCiBuild UP-TO-DATE
+> Task :app:mergeCiNativeDebugMetadata NO-SOURCE
+> Task :app:checkCiAarMetadata
+> Task :app:generateCiResValues
+> Task :app:mapCiSourceSetPaths
+> Task :app:generateCiResources
+> Task :app:mergeCiResources
+> Task :app:packageCiResources
+> Task :app:createCiCompatibleScreenManifests
+> Task :app:extractDeepLinksCi
+> Task :app:parseCiLocalResources
+> Task :app:processCiMainManifest
+> Task :app:processCiManifest
+> Task :app:javaPreCompileCi
+> Task :app:processCiManifestForPackage
+> Task :app:mergeCiShaders
+> Task :app:compileCiShaders NO-SOURCE
+> Task :app:generateCiAssets UP-TO-DATE
+> Task :app:mergeCiAssets
+> Task :app:compressCiAssets
+> Task :app:desugarCiFileDependencies
+> Task :app:checkCiDuplicateClasses
+> Task :app:processCiResources
+> Task :app:mergeExtDexRelease
+> Task :app:mergeExtDexCi
+> Task :app:mergeLibDexCi
+> Task :app:mergeCiJniLibFolders
+> Task :app:mergeCiNativeLibs NO-SOURCE
+> Task :app:stripCiDebugSymbols NO-SOURCE
+> Task :app:validateSigningCi
+> Task :app:writeCiAppMetadata
+> Task :app:writeCiSigningConfigVersions
+> Task :app:compileReleaseKotlin
+> Task :app:compileCiKotlin
+> Task :app:compileReleaseJavaWithJavac NO-SOURCE
+> Task :app:bundleReleaseClassesToRuntimeJar
+> Task :app:bundleReleaseClassesToCompileJar
+> Task :app:processReleaseJavaRes
+> Task :app:compileReleaseUnitTestKotlin
+> Task :app:dexBuilderRelease
+> Task :app:compileReleaseUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processReleaseUnitTestJavaRes
+> Task :app:testReleaseUnitTest
+> Task :app:mergeReleaseGlobalSynthetics
+> Task :app:compileCiJavaWithJavac NO-SOURCE
+> Task :app:mergeReleaseJavaResource
+> Task :app:mergeDexRelease
+> Task :app:dexBuilderCi
+> Task :app:compileReleaseArtProfile
+> Task :app:mergeCiGlobalSynthetics
+> Task :app:processCiJavaRes
+> Task :app:mergeCiJavaResource
+> Task :app:mergeProjectDexCi
+> Task :app:packageRelease
+> Task :app:createReleaseApkListingFileRedirect
+> Task :app:assembleRelease
+> Task :app:packageCi
+> Task :app:createCiApkListingFileRedirect
+> Task :app:assembleCi
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798106860859.json
+
+BUILD SUCCESSFUL in 37s
+79 actionable tasks: 79 executed

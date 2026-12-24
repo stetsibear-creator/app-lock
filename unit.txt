@@ -1,0 +1,2 @@
+<testsuite name="com.fatherman.applock.GateTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-24T10:08:11" hostname="runnervmee2he" time="0.21"
+<testsuite name="com.fatherman.applock.RuleTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-24T10:08:11" hostname="runnervmee2he" time="0.117"

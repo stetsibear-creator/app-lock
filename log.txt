@@ -1,0 +1,2 @@
+12-24 10:24:29.440  1699  1699 I AppLock : covered com.android.settings
+12-24 10:24:32.595  1699  1699 I AppLock : lock screen up for com.android.settings

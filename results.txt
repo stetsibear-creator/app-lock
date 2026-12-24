@@ -1,0 +1,70 @@
+Android 16, locked app com.android.settings, other app com.google.android.deskclock
+Success
+PASS opens on first run
+Broadcast completed: result=0, data="service=true apps=[com.android.settings] own=any/any:PIN,THUMB"
+PASS app not chosen opens normally
+PASS and stays open
+PASS locked app is covered
+PASS still locked after waiting
+PASS wrong PIN keeps it locked
+PASS right PIN opens the app
+PASS leaving right after unlocking locks again
+PASS stays open while used
+PASS moving inside the app does not lock it
+PASS locks again after leaving
+PASS Back goes to the home screen
+PASS opening it through a side door is covered too
+after recents: LOCK
+PASS screen off locks it
+PASS 1 minute choice: open again soon
+PASS 1 minute choice: locked later
+PASS own settings are locked
+PASS PIN opens own settings
+PASS own settings lock as soon as you leave
+PASS right PIN refused during the wait
+PASS works after the wait
+restarted: old 2167 new 6578
+PASS locks after being killed
+PASS phone lock opens the app
+PASS and it stays open
+PASS closing the phone lock box does not open the app
+PASS PIN works after closing it
+PASS icon tap is locked
+opened: com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity
+PASS icon tap locks again
+PASS lock screen shows for all/any:MATH/any:WAIT
+PASS a wrong sum does not count
+PASS math alone is not enough for math AND wait
+PASS still locked part way through the wait
+PASS math and the wait open it
+PASS lock screen shows for all/all:SENTENCE,LETTERS,WHY
+PASS pasting the sentence is refused
+PASS typing the sentence is one of three
+PASS sentence, letters and a reason open it
+PASS lock screen shows for any/any:MINUTES
+PASS picking minutes opens it
+PASS open during the minute
+PASS locks when the minute is up, still in use
+PASS lock screen shows for any/any:MEMORY
+PASS a wrong square does not open it
+PASS memory game opens it
+PASS lock screen shows for any/any:STEPS
+PASS 12 steps are not enough
+PASS 30 steps open it
+PASS lock screen shows for any/any:CODE
+PASS camera runs on the lock screen
+PASS another code does not open it
+PASS the saved code opens it
+PASS lock screen shows for any/any:THUMB
+PASS no thumbprint set up, so the PIN opens it
+PASS lock screen shows for all/all:PIN,PHONE
+PASS PIN alone is not enough for PIN and phone lock
+PASS PIN and phone lock open it
+PASS picked ways are saved
+PASS an app locked from the list asks
+split screen: LOCK
+floating window: A
+PASS no crashes before the restart
+PASS locks after a phone restart
+PASS no crashes
+passed 61, failed 0

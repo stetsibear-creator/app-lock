@@ -1,0 +1,446 @@
+--------- beginning of system
+12-24 10:09:53.298 W/ActivityTaskManager(  578): Skip updateConfiguration because mWindowManager isn't set
+12-24 10:09:53.800 I/ActivityTaskManager(  578): Config changes=20005df8 {1.0 ?mcc0mnc [en_US] ldltr sw411dp w411dp h914dp 420dpi nrml long port ?uimode ?night finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 0 - 1080, 2400) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} s.2 ?fontWeightAdjustment}
+12-24 10:09:59.542 I/ActivityTaskManager(  578): Config changes=200 {1.0 ?mcc0mnc [en_US] ldltr sw411dp w411dp h914dp 420dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 0 - 1080, 2400) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} s.4 ?fontWeightAdjustment}
+12-24 10:09:59.897 I/ActivityTaskManager(  578): Config changes=10008000 {1.0 ?mcc0mnc [en_US] ldltr sw411dp w411dp h914dp 420dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 0 - 1080, 2400) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} s.6 fontWeightAdjustment=0}
+12-24 10:10:00.959 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:10:00.985 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.googlesdksetup/.DefaultActivity (has extras)} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+12-24 10:10:02.043 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:10:02.060 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+--------- beginning of main
+12-24 10:10:02.618 I/ActivityTaskManager(  578): Displayed com.google.android.apps.nexuslauncher/.NexusLauncherActivity for user 0: +541ms
+12-24 10:10:08.206 I/ActivityTaskManager(  578): Config changes=80000000 {1.0 ?mcc0mnc [en_US] ldltr sw411dp w411dp h914dp 420dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 0 - 1080, 2400) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.2 s.10 fontWeightAdjustment=0}
+12-24 10:10:09.076 I/ActivityTaskManager(  578): Config changes=3 {1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h914dp 420dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 0 - 1080, 2400) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.2 s.23 fontWeightAdjustment=0}
+12-24 10:10:13.302 I/ActivityTaskManager(  578): Restoring recents for user 0
+12-24 10:10:16.828 I/ActivityTaskManager(  578): Config changes=80000000 {1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h914dp 420dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 0 - 1080, 2400) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.38 fontWeightAdjustment=0}
+12-24 10:10:17.503 W/ActivityTaskManager(  578): Current config: {1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h914dp 420dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 0 - 1080, 2400) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.38 fontWeightAdjustment=0} unchanged for IME proc com.google.android.inputmethod.latin
+12-24 10:10:22.729 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=2109) has no WPC
+12-24 10:10:22.995 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.fatherman.applock/.MainActivity} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+12-24 10:10:23.402 W/ActivityTaskManager(  578): Activity top resumed state loss timeout for ActivityRecord{117325897 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t6}
+12-24 10:10:23.724 W/ActivityTaskManager(  578): Activity pause timeout for ActivityRecord{117325897 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t6}
+12-24 10:10:26.735 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.MainActivity for user 0: +4s3ms
+12-24 10:10:30.039 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:10:30.063 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:10:35.005 I/ActivityTaskManager(  578): START u0 {act=com.google.android.gms.setupservices.COVERSHEET_WELCOME flg=0x14000000 xflg=0x4 pkg=com.google.android.gms cmp=com.google.android.gms/.setupservices.CoverSheetWelcomeActivity} with LAUNCH_MULTIPLE from uid 10185 (BAL_ALLOW_NON_APP_VISIBLE_WINDOW) result code=0
+12-24 10:10:36.474 W/ActivityTaskManager(  578): takeTaskSnapshot: taskId=8 not found or not visible
+12-24 10:10:37.782 I/ActivityTaskManager(  578): START u0 {act=com.google.android.apps.tips.action.COVERSHEET flg=0x14000000 xflg=0x4 pkg=com.google.android.apps.tips} with LAUNCH_MULTIPLE from uid 10146 (sr=138106765) result code=-91
+12-24 10:10:38.521 W/ActivityTaskManager(  578): Activity top resumed state loss timeout for ActivityRecord{138106765 u0 com.google.android.gms/.setupservices.CoverSheetWelcomeActivity t8 f}}
+12-24 10:10:38.521 W/ActivityTaskManager(  578): Activity pause timeout for ActivityRecord{138106765 u0 com.google.android.gms/.setupservices.CoverSheetWelcomeActivity t8 f}}
+12-24 10:10:46.596 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=2798) has no WPC
+12-24 10:10:46.603 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.google.android.deskclock/com.android.deskclock.DeskClock} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+12-24 10:10:49.878 I/ActivityTaskManager(  578): Displayed com.google.android.deskclock/com.android.deskclock.DeskClock for user 0: +3s200ms
+12-24 10:10:50.228 I/ActivityTaskManager(  578): Fully drawn com.google.android.deskclock/com.android.deskclock.DeskClock: +3s627ms
+12-24 10:10:51.537 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:10:51.573 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:10:52.596 W/ActivityTaskManager(  578): Activity top resumed state loss timeout for ActivityRecord{117393988 u0 com.google.android.deskclock/com.android.deskclock.DeskClock t9}
+12-24 10:11:01.396 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=3204) has no WPC
+12-24 10:11:02.635 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.android.settings/.Settings} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+12-24 10:11:08.732 I/ActivityTaskManager(  578): Displayed com.android.settings/.Settings for user 0: +7s147ms
+12-24 10:11:08.732 I/ActivityTaskManager(  578): Fully drawn com.android.settings/.Settings: +7s147ms
+12-24 10:11:11.468 I/AppLock ( 2167): covered com.android.settings
+12-24 10:11:11.652 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:11:12.899 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_VISIBLE_WINDOW) result code=3
+12-24 10:11:12.929 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_VISIBLE_WINDOW) result code=3
+12-24 10:11:13.923 I/AppLock ( 2167): lock screen up for com.android.settings
+12-24 10:11:14.407 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +2s0ms
+12-24 10:11:24.920 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=-1) has no WPC
+12-24 10:11:25.514 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:11:25.533 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:11:26.029 W/ActivityTaskManager(  578): Activity top resumed state loss timeout for ActivityRecord{32508112 u0 com.android.settings/.Settings t10}
+12-24 10:11:27.486 W/ActivityTaskManager(  578): Finishing task with all activities already finished
+12-24 10:11:27.486 W/ActivityTaskManager(  578): Duplicate finish request for r=ActivityRecord{217175605 u0 com.fatherman.applock/.LockActivity t11 f}}
+12-24 10:11:29.795 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=4021) has no WPC
+12-24 10:11:29.889 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.android.settings/.Settings} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:11:32.924 I/AppLock ( 2167): covered com.android.settings
+12-24 10:11:32.997 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:11:34.085 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +1s59ms
+12-24 10:11:34.114 I/AppLock ( 2167): lock screen up for com.android.settings
+12-24 10:11:36.320 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=-1) has no WPC
+12-24 10:11:37.870 W/ActivityTaskManager(  578): Finishing task with all activities already finished
+12-24 10:11:37.870 W/ActivityTaskManager(  578): Duplicate finish request for r=ActivityRecord{188918786 u0 com.fatherman.applock/.LockActivity t12 f}}
+12-24 10:11:46.279 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=4444) has no WPC
+12-24 10:11:46.350 I/ActivityTaskManager(  578): START u0 {act=android.settings.WIFI_SETTINGS flg=0x10000000 xflg=0x4 cmp=com.android.settings/.Settings$WifiSettingsActivity} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+12-24 10:11:48.816 I/ActivityTaskManager(  578): Displayed com.android.settings/.Settings$WifiSettingsActivity for user 0: +2s543ms
+12-24 10:11:49.058 I/ActivityTaskManager(  578): Fully drawn com.android.settings/.Settings$WifiSettingsActivity: +2s543ms
+12-24 10:11:52.121 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:11:52.431 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:11:53.364 W/ActivityTaskManager(  578): Activity top resumed state loss timeout for ActivityRecord{8472518 u0 com.android.settings/.Settings$WifiSettingsActivity t13}
+12-24 10:12:03.392 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=4681) has no WPC
+12-24 10:12:03.713 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.android.settings/.Settings} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:12:07.048 I/AppLock ( 2167): covered com.android.settings
+12-24 10:12:07.613 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:12:08.014 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_VISIBLE_WINDOW) result code=3
+12-24 10:12:08.837 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +1s681ms
+12-24 10:12:08.989 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_VISIBLE_WINDOW) result code=3
+12-24 10:12:08.996 I/AppLock ( 2167): lock screen up for com.android.settings
+12-24 10:12:09.435 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000000 xflg=0x4 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity} with LAUNCH_SINGLE_TASK from uid 10216 (sr=70604239) (BAL_ALLOW_VISIBLE_WINDOW) result code=2
+12-24 10:12:12.093 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=4847) has no WPC
+12-24 10:12:12.153 I/ActivityTaskManager(  578): START u0 {act=android.settings.DISPLAY_SETTINGS flg=0x10000000 xflg=0x4 cmp=com.android.settings/.Settings$DisplaySettingsActivity} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+12-24 10:12:13.168 I/ActivityTaskManager(  578): Activity reported stop, but no longer stopping: ActivityRecord{70604239 u0 com.fatherman.applock/.LockActivity t14 f}} DESTROYING
+12-24 10:12:13.876 I/ActivityTaskManager(  578): Displayed com.android.settings/.Settings$DisplaySettingsActivity for user 0: +1s613ms
+12-24 10:12:13.901 I/ActivityTaskManager(  578): Fully drawn com.android.settings/.Settings$DisplaySettingsActivity: +1s613ms
+12-24 10:12:14.998 I/AppLock ( 2167): covered com.android.settings
+12-24 10:12:15.379 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:12:16.065 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_VISIBLE_WINDOW) result code=3
+12-24 10:12:16.792 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_VISIBLE_WINDOW) result code=3
+12-24 10:12:16.793 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +1s640ms
+12-24 10:12:16.802 I/AppLock ( 2167): lock screen up for com.android.settings
+12-24 10:12:18.761 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=-1) has no WPC
+12-24 10:12:20.283 W/ActivityTaskManager(  578): Finishing task with all activities already finished
+12-24 10:12:20.283 W/ActivityTaskManager(  578): Duplicate finish request for r=ActivityRecord{82204191 u0 com.fatherman.applock/.LockActivity t15 f}}
+12-24 10:12:25.631 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=-1) has no WPC
+12-24 10:12:26.964 I/AppLock ( 2167): covered com.android.settings
+12-24 10:12:27.130 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:12:28.076 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_VISIBLE_WINDOW) result code=3
+12-24 10:12:28.364 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +1s370ms
+12-24 10:12:28.735 I/AppLock ( 2167): lock screen up for com.android.settings
+12-24 10:12:29.277 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:12:29.299 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:12:31.678 I/ActivityTaskManager(  578): Activity reported stop, but no longer stopping: ActivityRecord{50719087 u0 com.fatherman.applock/.LockActivity t16 f}} DESTROYING
+12-24 10:12:32.679 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=5120) has no WPC
+12-24 10:12:32.692 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.android.settings/.Settings} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:12:34.137 I/AppLock ( 2167): covered com.android.settings
+12-24 10:12:34.338 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:12:35.257 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_VISIBLE_WINDOW) result code=3
+12-24 10:12:35.440 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +1s250ms
+12-24 10:12:35.532 I/AppLock ( 2167): lock screen up for com.android.settings
+12-24 10:12:36.934 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=-1) has no WPC
+12-24 10:12:38.638 W/ActivityTaskManager(  578): Finishing task with all activities already finished
+12-24 10:12:38.639 W/ActivityTaskManager(  578): Duplicate finish request for r=ActivityRecord{266291325 u0 com.fatherman.applock/.LockActivity t17 f}}
+12-24 10:12:42.823 I/AppLock ( 2167): covered com.android.settings
+12-24 10:12:42.914 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:12:43.669 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:12:43.743 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:12:44.071 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=2
+12-24 10:12:44.236 W/ActivityTaskManager(  578): Activity top resumed state loss timeout for ActivityRecord{26571678 u0 com.fatherman.applock/.LockActivity t18}
+12-24 10:12:44.984 I/AppLock ( 2167): lock screen up for com.android.settings
+12-24 10:12:47.314 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=5306) has no WPC
+12-24 10:12:47.336 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.android.settings/.Settings} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:12:48.385 I/AppLock ( 2167): covered part of the screen Rect(1028, 0 - 2108, 2400)
+12-24 10:12:49.151 I/AppLock ( 2167): covered com.android.settings
+12-24 10:12:49.199 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:12:50.090 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +911ms
+12-24 10:12:50.212 I/AppLock ( 2167): lock screen up for com.android.settings
+12-24 10:12:51.618 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=-1) has no WPC
+12-24 10:12:53.035 W/ActivityTaskManager(  578): Finishing task with all activities already finished
+12-24 10:12:53.035 W/ActivityTaskManager(  578): Duplicate finish request for r=ActivityRecord{191458552 u0 com.fatherman.applock/.LockActivity t19 f}}
+12-24 10:12:54.429 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:12:54.476 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:12:58.049 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=5403) has no WPC
+12-24 10:12:58.074 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.android.settings/.Settings} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:13:04.025 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:13:04.050 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:14:09.484 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=6058) has no WPC
+12-24 10:14:09.490 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.android.settings/.Settings} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:14:10.377 I/AppLock ( 2167): covered com.android.settings
+12-24 10:14:10.444 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:14:11.370 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:14:11.385 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:14:11.885 W/ActivityTaskManager(  578): Activity top resumed state loss timeout for ActivityRecord{209338330 u0 com.fatherman.applock/.LockActivity t20 f}}
+12-24 10:14:12.657 W/ActivityTaskManager(  578): Finishing task with all activities already finished
+12-24 10:14:12.657 W/ActivityTaskManager(  578): Duplicate finish request for r=ActivityRecord{209338330 u0 com.fatherman.applock/.LockActivity t20 f}}
+12-24 10:14:14.675 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=6099) has no WPC
+12-24 10:14:14.687 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.fatherman.applock/.MainActivity} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:14:14.770 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (sr=49202323) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-24 10:14:15.817 I/AppLock ( 2167): lock screen up for com.fatherman.applock
+12-24 10:14:19.324 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=-1) has no WPC
+12-24 10:14:20.181 W/ActivityTaskManager(  578): Finishing task with all activities already finished
+12-24 10:14:20.182 W/ActivityTaskManager(  578): Duplicate finish request for r=ActivityRecord{171822975 u0 com.fatherman.applock/.LockActivity t21 f}}
+12-24 10:14:23.311 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:14:23.319 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:14:26.650 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=6246) has no WPC
+12-24 10:14:26.655 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.fatherman.applock/.MainActivity} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:14:26.739 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (sr=49202323) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-24 10:14:27.855 I/AppLock ( 2167): lock screen up for com.fatherman.applock
+12-24 10:14:29.428 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=-1) has no WPC
+12-24 10:14:30.223 W/ActivityTaskManager(  578): Finishing task with all activities already finished
+12-24 10:14:30.223 W/ActivityTaskManager(  578): Duplicate finish request for r=ActivityRecord{155478909 u0 com.fatherman.applock/.LockActivity t22 f}}
+12-24 10:14:34.833 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:14:34.844 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:14:38.069 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=6321) has no WPC
+12-24 10:14:38.075 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.android.settings/.Settings} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:14:38.895 I/AppLock ( 2167): covered com.android.settings
+12-24 10:14:38.901 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:14:39.416 W/ActivityTaskManager(  578): Activity top resumed state loss timeout for ActivityRecord{32508112 u0 com.android.settings/.Settings t10}
+12-24 10:14:39.416 W/ActivityTaskManager(  578): Activity pause timeout for ActivityRecord{32508112 u0 com.android.settings/.Settings t10}
+12-24 10:14:40.258 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +1s357ms
+12-24 10:14:40.509 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_VISIBLE_WINDOW) result code=3
+12-24 10:14:40.561 I/AppLock ( 2167): lock screen up for com.android.settings
+12-24 10:15:29.882 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=-1) has no WPC
+12-24 10:15:31.001 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:15:31.025 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:15:31.852 W/ActivityTaskManager(  578): Finishing task with all activities already finished
+12-24 10:15:31.853 W/ActivityTaskManager(  578): Duplicate finish request for r=ActivityRecord{132806727 u0 com.fatherman.applock/.LockActivity t23 f}}
+12-24 10:15:42.359 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=6596) has no WPC
+12-24 10:15:42.364 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.android.settings/.Settings} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:15:43.953 I/AppLock ( 6578): covered com.android.settings
+12-24 10:15:44.009 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:15:44.956 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:15:45.082 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:15:45.500 W/ActivityTaskManager(  578): Activity top resumed state loss timeout for ActivityRecord{79084923 u0 com.fatherman.applock/.LockActivity t24 f}}
+12-24 10:15:45.659 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-24 10:15:46.856 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +1s211ms
+12-24 10:15:47.206 I/AppLock ( 6578): lock screen up for com.android.settings
+12-24 10:15:47.653 W/ActivityTaskManager(  578): Finishing task with all activities already finished
+12-24 10:15:47.654 W/ActivityTaskManager(  578): Duplicate finish request for r=ActivityRecord{79084923 u0 com.fatherman.applock/.LockActivity t24 f}}
+12-24 10:15:54.801 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=6696) has no WPC
+12-24 10:15:54.805 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.android.settings/.Settings} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:15:55.808 I/AppLock ( 6578): covered com.android.settings
+12-24 10:15:55.838 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=2
+12-24 10:15:56.357 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=-1) has no WPC
+12-24 10:15:56.412 I/ActivityTaskManager(  578): Activity reported stop, but no longer stopping: ActivityRecord{207902701 u0 com.fatherman.applock/.LockActivity t25 f}} PAUSING
+12-24 10:15:56.873 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-24 10:15:57.501 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +320ms
+12-24 10:15:57.845 I/AppLock ( 6578): lock screen up for com.android.settings
+12-24 10:16:04.319 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=-1) has no WPC
+12-24 10:16:05.613 W/ActivityTaskManager(  578): Finishing task with all activities already finished
+12-24 10:16:05.613 W/ActivityTaskManager(  578): Duplicate finish request for r=ActivityRecord{76414943 u0 com.fatherman.applock/.LockActivity t26 f}}
+12-24 10:16:08.413 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:16:08.421 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:16:11.673 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=6797) has no WPC
+12-24 10:16:11.678 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.android.settings/.Settings} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:16:12.888 I/AppLock ( 6578): covered com.android.settings
+12-24 10:16:12.939 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:16:14.026 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_VISIBLE_WINDOW) result code=3
+12-24 10:16:14.035 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +1s138ms
+12-24 10:16:14.123 I/AppLock ( 6578): lock screen up for com.android.settings
+12-24 10:16:21.056 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=-1) has no WPC
+12-24 10:16:21.870 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:16:21.888 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:16:22.398 W/ActivityTaskManager(  578): Finishing task with all activities already finished
+12-24 10:16:22.398 W/ActivityTaskManager(  578): Duplicate finish request for r=ActivityRecord{211237890 u0 com.fatherman.applock/.LockActivity t27 f}}
+12-24 10:16:25.096 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:16:25.102 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
+12-24 10:16:28.226 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 xflg=0x4 pkg=com.google.android.youtube cmp=com.google.android.youtube/.app.honeycomb.Shell$HomeActivity bnds=[808,1483][1013,1756]} with LAUNCH_SINGLE_TOP from uid 10181 (sr=117325897) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-24 10:16:28.366 I/AppLock ( 6578): covered com.google.android.youtube on tap
+12-24 10:16:30.872 I/ActivityTaskManager(  578): START u0 {act=android.content.pm.action.REQUEST_PERMISSIONS xflg=0x4 pkg=com.google.android.permissioncontroller cmp=com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity (has extras)} with LAUNCH_MULTIPLE from uid 10153 (rr=13706308) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-24 10:16:31.417 W/ActivityTaskManager(  578): Activity top resumed state loss timeout for ActivityRecord{13706308 u0 com.google.android.youtube/.app.honeycomb.Shell$HomeActivity t28}
+12-24 10:16:31.417 W/ActivityTaskManager(  578): Activity pause timeout for ActivityRecord{13706308 u0 com.google.android.youtube/.app.honeycomb.Shell$HomeActivity t28}
+12-24 10:16:31.505 I/AppLock ( 6578): covered com.google.android.youtube
+12-24 10:16:31.599 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:16:32.099 W/ActivityTaskManager(  578): Activity top resumed state loss timeout for ActivityRecord{250912655 u0 com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity t28}
+12-24 10:16:32.099 W/ActivityTaskManager(  578): Activity pause timeout for ActivityRecord{250912655 u0 com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity t28}
+12-24 10:16:32.548 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +910ms
+12-24 10:16:32.710 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_VISIBLE_WINDOW) result code=3
+12-24 10:16:32.711 I/AppLock ( 6578): lock screen up for com.google.android.youtube
+12-24 10:16:34.889 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=-1) has no WPC
+12-24 10:16:36.637 W/ActivityTaskManager(  578): Finishing task with all activities already finished
+12-24 10:16:36.639 W/ActivityTaskManager(  578): Duplicate finish request for r=ActivityRecord{202884579 u0 com.fatherman.applock/.LockActivity t29 f}}
+12-24 10:16:43.082 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:16:43.089 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:16:53.186 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 xflg=0x4 pkg=com.google.android.youtube cmp=com.google.android.youtube/.app.honeycomb.Shell$HomeActivity bnds=[808,1483][1013,1756]} with LAUNCH_SINGLE_TOP from uid 10181 (sr=117325897) (BAL_ALLOW_VISIBLE_WINDOW) result code=2
+12-24 10:16:53.584 I/AppLock ( 6578): covered com.google.android.youtube on tap
+12-24 10:16:55.635 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_NON_APP_VISIBLE_WINDOW) result code=0
+12-24 10:16:56.329 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +695ms
+12-24 10:16:56.655 I/AppLock ( 6578): lock screen up for com.google.android.youtube
+12-24 10:16:58.638 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:16:58.647 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:17:01.872 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:17:01.874 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
+12-24 10:17:04.985 W/ActivityTaskManager(  578): Force removing ActivityRecord{227636905 u0 com.android.settings/.Settings$DisplaySettingsActivity t13 f}}: app died, no saved state
+12-24 10:17:04.989 W/ActivityTaskManager(  578): Force removing ActivityRecord{8472518 u0 com.android.settings/.Settings$WifiSettingsActivity t13 f}}: app died, no saved state
+12-24 10:17:04.992 W/ActivityTaskManager(  578): Force removing ActivityRecord{32508112 u0 com.android.settings/.Settings t10 f}}: app died, no saved state
+12-24 10:17:05.448 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=7389) has no WPC
+12-24 10:17:05.453 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.android.settings/.Settings} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+12-24 10:17:06.987 I/ActivityTaskManager(  578): Displayed com.android.settings/.Settings for user 0: +1s490ms
+12-24 10:17:06.987 I/ActivityTaskManager(  578): Fully drawn com.android.settings/.Settings: +1s490ms
+12-24 10:17:07.415 I/AppLock ( 6578): covered com.android.settings
+12-24 10:17:07.490 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:17:07.984 W/ActivityTaskManager(  578): Activity top resumed state loss timeout for ActivityRecord{11862772 u0 com.android.settings/.Settings t31}
+12-24 10:17:07.990 W/ActivityTaskManager(  578): Activity pause timeout for ActivityRecord{11862772 u0 com.android.settings/.Settings t31}
+12-24 10:17:08.672 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_VISIBLE_WINDOW) result code=3
+12-24 10:17:09.273 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +1s821ms
+12-24 10:17:09.394 I/AppLock ( 6578): lock screen up for com.android.settings
+12-24 10:18:09.897 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=-1) has no WPC
+12-24 10:18:10.622 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:18:10.677 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:18:11.241 W/ActivityTaskManager(  578): Finishing task with all activities already finished
+12-24 10:18:11.241 W/ActivityTaskManager(  578): Duplicate finish request for r=ActivityRecord{255439280 u0 com.fatherman.applock/.LockActivity t32 f}}
+12-24 10:18:13.713 W/ActivityTaskManager(  578): Force removing ActivityRecord{11862772 u0 com.android.settings/.Settings t31 f}}: app died, no saved state
+12-24 10:18:14.180 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=7975) has no WPC
+12-24 10:18:14.186 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.android.settings/.Settings} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+12-24 10:18:15.830 I/ActivityTaskManager(  578): Displayed com.android.settings/.Settings for user 0: +1s625ms
+12-24 10:18:15.831 I/ActivityTaskManager(  578): Fully drawn com.android.settings/.Settings: +1s625ms
+12-24 10:18:17.150 I/AppLock ( 6578): covered com.android.settings
+12-24 10:18:17.181 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:18:17.532 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_VISIBLE_WINDOW) result code=3
+12-24 10:18:18.047 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +895ms
+12-24 10:18:18.129 I/AppLock ( 6578): lock screen up for com.android.settings
+12-24 10:18:54.394 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=-1) has no WPC
+12-24 10:18:56.282 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:18:56.296 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:18:56.788 W/ActivityTaskManager(  578): Activity top resumed state loss timeout for ActivityRecord{232646343 u0 com.android.settings/.Settings t33}
+12-24 10:18:57.477 W/ActivityTaskManager(  578): Finishing task with all activities already finished
+12-24 10:18:57.477 W/ActivityTaskManager(  578): Duplicate finish request for r=ActivityRecord{131080874 u0 com.fatherman.applock/.LockActivity t34 f}}
+12-24 10:18:59.381 W/ActivityTaskManager(  578): Force removing ActivityRecord{232646343 u0 com.android.settings/.Settings t33 f}}: app died, no saved state
+12-24 10:18:59.804 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=8773) has no WPC
+12-24 10:18:59.836 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.android.settings/.Settings} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+12-24 10:19:01.417 I/ActivityTaskManager(  578): Displayed com.android.settings/.Settings for user 0: +1s603ms
+12-24 10:19:01.417 I/ActivityTaskManager(  578): Fully drawn com.android.settings/.Settings: +1s603ms
+12-24 10:19:01.690 I/AppLock ( 6578): covered com.android.settings
+12-24 10:19:01.715 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:19:02.288 W/ActivityTaskManager(  578): Activity top resumed state loss timeout for ActivityRecord{114393227 u0 com.android.settings/.Settings t35}
+12-24 10:19:02.288 W/ActivityTaskManager(  578): Activity pause timeout for ActivityRecord{114393227 u0 com.android.settings/.Settings t35}
+12-24 10:19:03.480 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_VISIBLE_WINDOW) result code=3
+12-24 10:19:03.721 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +2s27ms
+12-24 10:19:03.920 I/AppLock ( 6578): lock screen up for com.android.settings
+12-24 10:19:05.159 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=-1) has no WPC
+12-24 10:19:06.714 W/ActivityTaskManager(  578): Finishing task with all activities already finished
+12-24 10:19:06.714 W/ActivityTaskManager(  578): Duplicate finish request for r=ActivityRecord{144133013 u0 com.fatherman.applock/.LockActivity t36 f}}
+12-24 10:20:05.200 I/AppLock ( 6578): covered com.android.settings
+12-24 10:20:05.207 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:20:06.027 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +823ms
+12-24 10:20:06.142 I/AppLock ( 6578): lock screen up for com.android.settings
+12-24 10:20:06.253 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:20:06.287 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:20:06.785 W/ActivityTaskManager(  578): Activity top resumed state loss timeout for ActivityRecord{129237630 u0 com.fatherman.applock/.LockActivity t37 f}}
+12-24 10:20:07.694 W/ActivityTaskManager(  578): Finishing task with all activities already finished
+12-24 10:20:07.694 W/ActivityTaskManager(  578): Duplicate finish request for r=ActivityRecord{129237630 u0 com.fatherman.applock/.LockActivity t37 f}}
+12-24 10:20:09.341 W/ActivityTaskManager(  578): Force removing ActivityRecord{114393227 u0 com.android.settings/.Settings t35 f}}: app died, no saved state
+12-24 10:20:09.702 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=9208) has no WPC
+12-24 10:20:09.709 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.android.settings/.Settings} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+12-24 10:20:11.303 I/ActivityTaskManager(  578): Displayed com.android.settings/.Settings for user 0: +1s566ms
+12-24 10:20:11.303 I/ActivityTaskManager(  578): Fully drawn com.android.settings/.Settings: +1s566ms
+12-24 10:20:11.880 I/AppLock ( 6578): covered com.android.settings
+12-24 10:20:11.930 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:20:12.407 W/ActivityTaskManager(  578): Activity top resumed state loss timeout for ActivityRecord{183255591 u0 com.android.settings/.Settings t38}
+12-24 10:20:12.423 W/ActivityTaskManager(  578): Activity pause timeout for ActivityRecord{183255591 u0 com.android.settings/.Settings t38}
+12-24 10:20:13.129 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_VISIBLE_WINDOW) result code=3
+12-24 10:20:13.556 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +1s667ms
+12-24 10:20:13.757 I/AppLock ( 6578): lock screen up for com.android.settings
+12-24 10:20:32.881 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=-1) has no WPC
+12-24 10:20:34.035 W/ActivityTaskManager(  578): Finishing task with all activities already finished
+12-24 10:20:34.036 W/ActivityTaskManager(  578): Duplicate finish request for r=ActivityRecord{213615932 u0 com.fatherman.applock/.LockActivity t39 f}}
+12-24 10:20:34.241 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:20:34.250 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:20:37.312 W/ActivityTaskManager(  578): Force removing ActivityRecord{183255591 u0 com.android.settings/.Settings t38 f}}: app died, no saved state
+12-24 10:20:37.692 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=9542) has no WPC
+12-24 10:20:37.698 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.android.settings/.Settings} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+12-24 10:20:38.985 I/ActivityTaskManager(  578): Displayed com.android.settings/.Settings for user 0: +1s275ms
+12-24 10:20:38.985 I/ActivityTaskManager(  578): Fully drawn com.android.settings/.Settings: +1s275ms
+12-24 10:20:39.624 I/AppLock ( 6578): covered com.android.settings
+12-24 10:20:39.714 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:20:40.141 W/ActivityTaskManager(  578): Activity top resumed state loss timeout for ActivityRecord{185642416 u0 com.android.settings/.Settings t40}
+12-24 10:20:40.212 W/ActivityTaskManager(  578): Activity pause timeout for ActivityRecord{185642416 u0 com.android.settings/.Settings t40}
+12-24 10:20:40.447 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_VISIBLE_WINDOW) result code=3
+12-24 10:20:41.069 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +1s435ms
+12-24 10:20:41.164 I/AppLock ( 6578): lock screen up for com.android.settings
+12-24 10:20:43.373 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=-1) has no WPC
+12-24 10:20:43.867 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:20:44.024 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:20:44.677 W/ActivityTaskManager(  578): Finishing task with all activities already finished
+12-24 10:20:44.677 W/ActivityTaskManager(  578): Duplicate finish request for r=ActivityRecord{127416674 u0 com.fatherman.applock/.LockActivity t41 f}}
+12-24 10:20:46.949 W/ActivityTaskManager(  578): Force removing ActivityRecord{185642416 u0 com.android.settings/.Settings t40 f}}: app died, no saved state
+12-24 10:20:47.312 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=9823) has no WPC
+12-24 10:20:47.317 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.android.settings/.Settings} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+12-24 10:20:48.867 I/ActivityTaskManager(  578): Displayed com.android.settings/.Settings for user 0: +1s531ms
+12-24 10:20:48.867 I/ActivityTaskManager(  578): Fully drawn com.android.settings/.Settings: +1s531ms
+12-24 10:20:49.596 I/AppLock ( 6578): covered com.android.settings
+12-24 10:20:49.659 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:20:50.149 W/ActivityTaskManager(  578): Activity top resumed state loss timeout for ActivityRecord{138026383 u0 com.android.settings/.Settings t42}
+12-24 10:20:50.157 W/ActivityTaskManager(  578): Activity pause timeout for ActivityRecord{138026383 u0 com.android.settings/.Settings t42}
+12-24 10:20:50.691 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_VISIBLE_WINDOW) result code=3
+12-24 10:20:51.219 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +1s589ms
+12-24 10:20:51.532 I/AppLock ( 6578): lock screen up for com.android.settings
+12-24 10:20:52.033 I/AppLock ( 6578): camera picture 640x480
+12-24 10:20:59.793 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=-1) has no WPC
+12-24 10:21:00.589 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:21:00.627 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:21:01.249 W/ActivityTaskManager(  578): Finishing task with all activities already finished
+12-24 10:21:01.249 W/ActivityTaskManager(  578): Duplicate finish request for r=ActivityRecord{60709085 u0 com.fatherman.applock/.LockActivity t43 f}}
+12-24 10:21:03.643 W/ActivityTaskManager(  578): Force removing ActivityRecord{138026383 u0 com.android.settings/.Settings t42 f}}: app died, no saved state
+12-24 10:21:04.035 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=10130) has no WPC
+12-24 10:21:04.042 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.android.settings/.Settings} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+12-24 10:21:05.583 I/ActivityTaskManager(  578): Displayed com.android.settings/.Settings for user 0: +1s544ms
+12-24 10:21:05.583 I/ActivityTaskManager(  578): Fully drawn com.android.settings/.Settings: +1s544ms
+12-24 10:21:06.065 I/AppLock ( 6578): covered com.android.settings
+12-24 10:21:06.272 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:21:06.863 W/ActivityTaskManager(  578): Activity top resumed state loss timeout for ActivityRecord{90504907 u0 com.android.settings/.Settings t44}
+12-24 10:21:06.863 W/ActivityTaskManager(  578): Activity pause timeout for ActivityRecord{90504907 u0 com.android.settings/.Settings t44}
+12-24 10:21:07.528 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_VISIBLE_WINDOW) result code=3
+12-24 10:21:08.139 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +2s45ms
+12-24 10:21:08.255 I/AppLock ( 6578): lock screen up for com.android.settings
+12-24 10:21:14.843 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=-1) has no WPC
+12-24 10:21:15.833 W/ActivityTaskManager(  578): Finishing task with all activities already finished
+12-24 10:21:15.833 W/ActivityTaskManager(  578): Duplicate finish request for r=ActivityRecord{146785027 u0 com.fatherman.applock/.LockActivity t45 f}}
+12-24 10:21:22.269 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:21:22.277 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:21:25.343 W/ActivityTaskManager(  578): Force removing ActivityRecord{90504907 u0 com.android.settings/.Settings t44 f}}: app died, no saved state
+12-24 10:21:25.726 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=10447) has no WPC
+12-24 10:21:25.732 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.android.settings/.Settings} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+12-24 10:21:27.264 I/ActivityTaskManager(  578): Displayed com.android.settings/.Settings for user 0: +1s519ms
+12-24 10:21:27.265 I/ActivityTaskManager(  578): Fully drawn com.android.settings/.Settings: +1s519ms
+12-24 10:21:27.933 I/AppLock ( 6578): covered com.android.settings
+12-24 10:21:27.991 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:21:28.480 W/ActivityTaskManager(  578): Activity top resumed state loss timeout for ActivityRecord{74928133 u0 com.android.settings/.Settings t46}
+12-24 10:21:28.486 W/ActivityTaskManager(  578): Activity pause timeout for ActivityRecord{74928133 u0 com.android.settings/.Settings t46}
+12-24 10:21:28.985 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_VISIBLE_WINDOW) result code=3
+12-24 10:21:29.409 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +1s453ms
+12-24 10:21:29.560 I/AppLock ( 6578): lock screen up for com.android.settings
+12-24 10:21:44.266 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=-1) has no WPC
+12-24 10:21:44.977 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:21:44.990 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:21:45.990 W/ActivityTaskManager(  578): Finishing task with all activities already finished
+12-24 10:21:45.990 W/ActivityTaskManager(  578): Duplicate finish request for r=ActivityRecord{145904471 u0 com.fatherman.applock/.LockActivity t47 f}}
+12-24 10:21:48.136 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:21:48.141 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=3
+12-24 10:21:51.360 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=10795) has no WPC
+12-24 10:21:51.366 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.fatherman.applock/.MainActivity} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:21:51.518 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (sr=49202323) (BAL_ALLOW_VISIBLE_WINDOW) result code=0
+12-24 10:21:52.053 W/ActivityTaskManager(  578): Activity top resumed state loss timeout for ActivityRecord{49202323 u0 com.fatherman.applock/.MainActivity t7}
+12-24 10:21:52.053 W/ActivityTaskManager(  578): Activity pause timeout for ActivityRecord{49202323 u0 com.fatherman.applock/.MainActivity t7}
+12-24 10:21:52.733 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +1s369ms
+12-24 10:21:52.940 I/AppLock ( 6578): lock screen up for com.fatherman.applock
+12-24 10:21:59.660 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=-1) has no WPC
+12-24 10:22:00.560 W/ActivityTaskManager(  578): Finishing task with all activities already finished
+12-24 10:22:00.561 W/ActivityTaskManager(  578): Duplicate finish request for r=ActivityRecord{192111624 u0 com.fatherman.applock/.LockActivity t48 f}}
+12-24 10:22:34.105 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:22:34.115 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:22:37.359 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=11042) has no WPC
+12-24 10:22:37.365 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.google.android.deskclock/com.android.deskclock.DeskClock} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:22:38.945 I/AppLock ( 6578): covered com.google.android.deskclock
+12-24 10:22:38.958 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:22:39.488 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +507ms
+12-24 10:22:39.661 I/AppLock ( 6578): lock screen up for com.google.android.deskclock
+12-24 10:22:40.272 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:22:40.281 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:22:41.315 W/ActivityTaskManager(  578): takeTaskSnapshot: taskId=9 not found or not visible
+12-24 10:22:46.598 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=11096) has no WPC
+12-24 10:22:46.602 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.android.settings/.Settings} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:22:47.607 W/ActivityTaskManager(  578): takeTaskSnapshot: taskId=9 not found or not visible
+12-24 10:22:47.610 I/AppLock ( 6578): covered com.android.settings
+12-24 10:22:47.738 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:22:48.158 W/ActivityTaskManager(  578): Activity top resumed state loss timeout for ActivityRecord{74928133 u0 com.android.settings/.Settings t46}
+12-24 10:22:48.189 W/ActivityTaskManager(  578): Activity pause timeout for ActivityRecord{74928133 u0 com.android.settings/.Settings t46}
+12-24 10:22:48.733 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_VISIBLE_WINDOW) result code=3
+12-24 10:22:48.737 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +1s112ms
+12-24 10:22:48.794 I/AppLock ( 6578): lock screen up for com.android.settings
+12-24 10:22:50.209 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=-1) has no WPC
+12-24 10:22:51.425 W/ActivityTaskManager(  578): Finishing task with all activities already finished
+12-24 10:22:51.426 W/ActivityTaskManager(  578): Duplicate finish request for r=ActivityRecord{47718374 u0 com.fatherman.applock/.LockActivity t50 f}}
+12-24 10:22:53.016 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:22:53.027 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:22:56.273 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=11173) has no WPC
+12-24 10:22:56.279 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=com.google.android.deskclock/com.android.deskclock.DeskClock} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:23:01.133 I/AppLock ( 6578): covered com.android.settings
+12-24 10:23:01.239 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:23:02.016 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +855ms
+12-24 10:23:02.102 I/AppLock ( 6578): lock screen up for com.android.settings
+12-24 10:23:05.508 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:23:05.522 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:23:06.014 W/ActivityTaskManager(  578): Activity top resumed state loss timeout for ActivityRecord{74928133 u0 com.android.settings/.Settings t46}
+12-24 10:23:06.188 I/ActivityTaskManager(  578): Activity reported stop, but no longer stopping: ActivityRecord{56880549 u0 com.fatherman.applock/.LockActivity t51 f}} DESTROYING
+12-24 10:23:06.466 I/AppLock ( 6578): covered com.android.settings
+12-24 10:23:06.504 I/ActivityTaskManager(  578): START u0 {flg=0x10010000 xflg=0x4 cmp=com.fatherman.applock/.LockActivity (has extras)} with LAUNCH_SINGLE_INSTANCE from uid 10216 (BAL_ALLOW_TOKEN) result code=0
+12-24 10:23:07.126 I/ActivityTaskManager(  578): Displayed com.fatherman.applock/.LockActivity for user 0: +656ms
+12-24 10:23:07.190 I/AppLock ( 6578): lock screen up for com.android.settings
+12-24 10:23:08.794 W/ActivityTaskManager(  578): Force removing ActivityRecord{74928133 u0 com.android.settings/.Settings t46 f}}: app died, no saved state
+12-24 10:23:08.919 W/ActivityTaskManager(  578): callingPackage for (uid=0, pid=11263) has no WPC
+12-24 10:23:08.937 I/ActivityTaskManager(  578): START u0 {act=android.settings.SETTINGS flg=0x10000000 xflg=0x4 cmp=com.android.settings/.homepage.SettingsHomepageActivity} with LAUNCH_MULTIPLE from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+12-24 10:23:10.039 I/ActivityTaskManager(  578): Displayed com.android.settings/.homepage.SettingsHomepageActivity for user 0: +1s116ms
+12-24 10:23:10.039 I/ActivityTaskManager(  578): Fully drawn com.android.settings/.homepage.SettingsHomepageActivity: +1s116ms
+12-24 10:23:11.305 I/AppLock ( 6578): covered part of the screen Rect(276, 692 - 853, 1772)
+12-24 10:23:16.189 W/ActivityTaskManager(  578): Force removing ActivityRecord{182559291 u0 com.android.settings/.homepage.SettingsHomepageActivity t53 f}}: app died, no saved state
+12-24 10:23:16.433 W/ActivityTaskManager(  578): callingPackage for (uid=-1, pid=0) has no WPC
+12-24 10:23:16.547 I/ActivityTaskManager(  578): START u0 {act=android.intent.action.MAIN cat=[android.intent.category.HOME] flg=0x10000100 cmp=com.google.android.apps.nexuslauncher/.NexusLauncherActivity (has extras)} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=2
+12-24 10:23:17.665 W/ActivityTaskManager(  578): takeTaskSnapshot: taskId=53 not found or not visible
