@@ -53,6 +53,7 @@ class CoverView(context: Context, val cover: Cover) : View(context) {
     }
 
     private fun draw(p: Picture, canvas: Canvas) {
+        val image = if (canvas.isHardwareAccelerated) p.image else p.image.copy(Bitmap.Config.ARGB_8888, false) ?: return
         val at = RectF(p.at)
         val drop = at.width() * cover.slant
         val tilt = Matrix()
@@ -60,13 +61,13 @@ class CoverView(context: Context, val cover: Cover) : View(context) {
             floatArrayOf(at.left, at.top, at.right, at.top, at.right, at.bottom, at.left, at.bottom), 0,
             floatArrayOf(at.left, at.top, at.right, at.top + drop, at.right, at.bottom - drop, at.left, at.bottom), 0, 4
         )
-        val size = at.width() / p.image.width
+        val size = at.width() / image.width
         canvas.save()
         canvas.clipPath(shape)
         canvas.translate(-cover.area.left.toFloat(), -cover.area.top.toFloat())
         canvas.concat(tilt)
-        val top = at.top - p.skip * p.image.height * size
-        canvas.drawBitmap(p.image, null, RectF(at.left, top, at.right, top + p.image.height * size), smooth)
+        val top = at.top - p.skip * image.height * size
+        canvas.drawBitmap(image, null, RectF(at.left, top, at.right, top + image.height * size), smooth)
         canvas.restore()
     }
 

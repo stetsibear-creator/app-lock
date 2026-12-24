@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Build
@@ -171,27 +172,28 @@ class LockService : AccessibilityService() {
             val word = Session.gate.leaveLocks(f.app)
             val biggest = left.filter { it.app == f.app }.maxByOrNull { it.size.width * it.size.height }
             // The app handles these in order, so the picture is taken without the page.
-            if (!word && f === biggest) shoot(f)
+            if (!word && f === biggest) shoot(f, true)
             seal(f, word)
         }
     }
 
-    private fun shoot(f: Front) {
+    /**
+     * Keeps a picture of the app's screen. [leaving]: the dark page is about to go in, so make sure
+     * the picture is not one of that page. The one from a moment before is kept then.
+     */
+    private fun shoot(f: Front, leaving: Boolean) {
         takeScreenshotOfWindow(f.window, worker, object : TakeScreenshotCallback {
             override fun onSuccess(shot: ScreenshotResult) {
-                val small = try {
-                    shot.hardwareBuffer.use { b ->
-                        Bitmap.wrapHardwareBuffer(b, shot.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false)
-                            ?.let { Bitmap.createScaledBitmap(it, it.width * 2 / 3, it.height * 2 / 3, true) }
-                    }
+                val image = try {
+                    shot.hardwareBuffer.use { Bitmap.wrapHardwareBuffer(it, shot.colorSpace) }?.takeIf { !leaving || !isPage(it) }
                 } catch (t: Throwable) {
                     Log.w(TAG, "no picture of ${f.app}", t)
                     null
                 } ?: return
                 main.post {
-                    if (small.height > small.width && f.app in Session.gate.open(Session.now())) {
-                        pictures[f.app] = small
-                        lookAgain(50)
+                    if (image.height > image.width && f.app in Session.gate.open(Session.now())) {
+                        pictures[f.app] = image
+                        if (leaving) lookAgain(50)
                     }
                 }
             }
@@ -202,6 +204,23 @@ class LockService : AccessibilityService() {
             }
         })
     }
+
+    /** Nearly all of it is the dark page's color. */
+    private fun isPage(image: Bitmap): Boolean {
+        val b = image.copy(Bitmap.Config.ARGB_8888, false) ?: return true
+        val page = Look.SURFACE
+        var same = 0
+        for (x in 1..12) for (y in 1..24) {
+            val c = b.getPixel(b.width * x / 13, b.height * y / 25)
+            if (abs(Color.red(c) - Color.red(page)) < 3 && abs(Color.green(c) - Color.green(page)) < 3 && abs(Color.blue(c) - Color.blue(page)) < 3) same++
+        }
+        return same > 12 * 24 * 97 / 100
+    }
+
+    private val shotAt = HashMap<String, Long>()
+
+    /** Since when each app has been in front, with nothing else going on. */
+    private val frontSince = HashMap<String, Long>()
 
     /** How much of the top of an app its card leaves out: the status bar. */
     private fun cardSkip(): Float {
@@ -236,7 +255,10 @@ class LockService : AccessibilityService() {
         val screen = screenArea()
         fronts = open.filter { it.first in gate.locked }.map { (app, w) -> Front(app, w.id, realSize(w, screen)) }
         val here = fronts.mapTo(HashSet()) { it.app }
-        val away = onRecents || open.any { it.first == launcher }
+        // A window that can't be read yet may be the home screen, so don't take it for being back in the app.
+        val away = onRecents || open.any { it.first == launcher } ||
+            windows.any { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.root == null }
+        frontSince.keys.retainAll(if (away) emptySet() else here)
         for (app in here) {
             val shut = gate.blocked(app, now)
             if (shut) {
@@ -246,14 +268,21 @@ class LockService : AccessibilityService() {
             } else if (away) {
                 // Only when leaving. An app that is just opening must not flash "Locked".
                 if (app in alone) sealLeaving(fronts.filter { it.app == app && !s.has(it.window, it.size) })
-            } else if (now >= leavingUntil) {
-                s.take(app)
-                sealed.remove(app)
-                pictures.remove(app)
+            } else {
+                val since = frontSince.getOrPut(app) { now }
+                if (now >= leavingUntil && (now - since >= 150 || app !in s.apps())) {
+                    if (app in s.apps()) shotAt[app] = now
+                    s.take(app)
+                    sealed.remove(app)
+                    // Always have a fresh picture ready for when he leaves.
+                    if (now - since > 400 && now - (shotAt[app] ?: 0) > 1500 && !gate.leaveLocks(app)) {
+                        shotAt[app] = now
+                        fronts.filter { it.app == app }.maxByOrNull { it.size.width * it.size.height }?.let { shoot(it, false) }
+                    }
+                }
             }
             goneAt.remove(app)
         }
-        if (away) leavingUntil = 0
         alone = if (away) alone.intersect(here) else here
         for (app in s.apps()) if (app !in here) {
             val since = goneAt.getOrPut(app) { now }
@@ -566,7 +595,9 @@ class LockService : AccessibilityService() {
         override fun run() {
             if (shades.isEmpty()) return
             val slid = anchors.any { (node, was) ->
-                !node.refresh() || !node.isVisibleToUser || Rect().also { node.getBoundsInScreen(it) } != was
+                if (!node.refresh()) return@any true
+                val at = Rect().also { node.getBoundsInScreen(it) }
+                abs(at.left - was.left) > 1 || abs(at.top - was.top) > 1 || abs(at.right - was.right) > 1 || abs(at.bottom - was.bottom) > 1
             }
             if (slid) {
                 moving()
