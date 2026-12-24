@@ -38,6 +38,7 @@
         <!-- Its own task, so closing it uncovers exactly the app that was being opened. -->
         <activity
             android:name=".LockActivity"
+            android:label="Locked"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode"
             android:excludeFromRecents="true"
             android:exported="false"

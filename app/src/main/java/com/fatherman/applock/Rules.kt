@@ -49,6 +49,8 @@ data class Rule(val all: Boolean, val groups: List<Group>) {
     companion object {
         val DEFAULT = Rule(false, listOf(Group(false, listOf(Step.PIN, Step.THUMB, Step.PHONE))))
 
+        val OWN = Rule(false, listOf(Group(false, listOf(Step.PIN, Step.THUMB))))
+
         private fun word(all: Boolean) = if (all) "all" else "any"
 
         fun load(s: String?): Rule {

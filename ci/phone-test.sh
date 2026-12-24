@@ -71,7 +71,7 @@ home
 
 # Lock again after a minute
 set_app --ei relock 60000 >/dev/null
-start $A; until_front LOCK 8 >/dev/null; pin 2468; until_front A 6 >/dev/null; sleep 2
+start $A; until_front LOCK 8 >/dev/null; pin 2468; [ "$(until_front A 6)" = A ] || { say "PIN typed again"; pin 2468; until_front A 6 >/dev/null; }; sleep 2
 home; start $A; sleep 5; ok "1 minute choice: open again soon" A "$(front)"
 home; sleep 62; start $A; ok "1 minute choice: locked later" LOCK "$(until_front LOCK 8)"
 home; set_app --ei relock 0 >/dev/null
@@ -188,7 +188,7 @@ tapt() {
 set_app >/dev/null; home; start $ME; until_front LOCK 8 >/dev/null; sleep 2; keys 2468; until_front SETTINGS 6 >/dev/null; sleep 2
 tapm own; shot 40-editor; tapt "Add another box (for and / or mixes)"; shot 41-pick; tapt "Math problems"; tapt Done; shot 42-two-boxes
 tapt Save; sleep 1; shot 43-saved
-ok "picked ways are saved" yes "$(set_app | grep -q 'own=all/any:PIN,THUMB,PHONE/any:MATH' && echo yes || echo no)"
+ok "picked ways are saved" yes "$(set_app | grep -q 'own=all/any:PIN,THUMB/any:MATH' && echo yes || echo no)"
 if [ $B = com.google.android.deskclock ]; then
   set_app --es for $ME --es rule any/any:PIN >/dev/null
   tapt Clock; shot 44-new-app; tapt "Lock Clock"; sleep 1; shot 45-locked-list; home

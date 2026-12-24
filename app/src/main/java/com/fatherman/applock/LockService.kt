@@ -235,7 +235,7 @@ class LockService : AccessibilityService() {
                 continue
             }
             val t = TextView(this)
-            t.text = "Locked\n\nFinish the App Lock screen, or close this app and open it full screen."
+            t.text = "Locked\n\nUnlock it on the other screen, or close this app and open it full screen."
             t.setTextColor(Look.TEXT)
             t.textSize = 16f
             t.gravity = Gravity.CENTER

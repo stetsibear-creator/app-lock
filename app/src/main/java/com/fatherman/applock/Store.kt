@@ -5,6 +5,7 @@ import android.os.SystemClock
 
 /** What is saved on the phone. */
 class Store(ctx: Context) {
+    private val own = ctx.packageName
     private val p = ctx.applicationContext.getSharedPreferences("lock", Context.MODE_PRIVATE)
 
     var apps: Set<String>
@@ -16,7 +17,10 @@ class Store(ctx: Context) {
         set(v) = p.edit().putLong("relock", v).apply()
 
     /** What it takes to open [app]. App Lock's own screen uses its package name. */
-    fun rule(app: String) = Rule.load(p.getString("rule:$app", null))
+    fun rule(app: String): Rule {
+        val saved = p.getString("rule:$app", null)
+        return if (saved == null && app == own) Rule.OWN else Rule.load(saved)
+    }
 
     fun setRule(app: String, rule: Rule) = p.edit().putString("rule:$app", rule.save()).putString("last", rule.save()).apply()
 
