@@ -176,8 +176,13 @@ set_app --es for $A --es rule any/any:PIN >/dev/null
 
 # Picking the ways by hand
 tapt() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml out/ui.xml >/dev/null 2>&1
-  local xy=$(python3 ci/find-text.py out/ui.xml "$1")
+  local xy=""
+  for _ in 1 2 3 4 5 6; do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml out/ui.xml >/dev/null 2>&1
+    xy=$(python3 ci/find-text.py out/ui.xml "$1")
+    [ -n "$xy" ] && break
+    adb shell input swipe 500 1800 500 900 400; sleep 1
+  done
   [ -n "$xy" ] && adb shell input tap $xy || say "not on screen: $1"; sleep 2
 }
 set_app >/dev/null; home; start $ME; until_front LOCK 8 >/dev/null; sleep 2; keys 2468; until_front SETTINGS 6 >/dev/null; sleep 2
@@ -186,7 +191,7 @@ tapt Save; sleep 1; shot 43-saved
 ok "picked ways are saved" yes "$(set_app | grep -q 'own=all/any:PIN,THUMB,PHONE/any:MATH' && echo yes || echo no)"
 if [ $B = com.google.android.deskclock ]; then
   set_app --es for $ME --es rule any/any:PIN >/dev/null
-  adb shell input swipe 500 1900 500 500 300; sleep 2; tapt Clock; shot 44-new-app; tapt "Lock Clock"; sleep 1; shot 45-locked-list; home
+  tapt Clock; shot 44-new-app; tapt "Lock Clock"; sleep 1; shot 45-locked-list; home
   start $B; ok "an app locked from the list asks" LOCK "$(until_front LOCK 8)"; home
 fi
 set_app --es apps $A >/dev/null; service
