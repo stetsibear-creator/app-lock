@@ -163,6 +163,7 @@ class LockService : AccessibilityService() {
         if (app == null || lockUp == app) {
             uncover()
             if (lockUp != null) lookAgain()
+            else if (gate.watching(now)) lookAgain(500)
             return
         }
 
@@ -181,11 +182,13 @@ class LockService : AccessibilityService() {
         lookAgain()
     }
 
-    private val again = Runnable { if (cover != null || patches.isNotEmpty() || LockActivity.shownFor != null) check() }
+    private val again = Runnable {
+        if (cover != null || patches.isNotEmpty() || LockActivity.shownFor != null || Session.gate.watching(Session.now())) check()
+    }
 
-    private fun lookAgain() {
+    private fun lookAgain(after: Long = 250) {
         main.removeCallbacks(again)
-        main.postDelayed(again, 250)
+        main.postDelayed(again, after)
     }
 
     /** The lock screen is up, so the cover can go. */
@@ -200,6 +203,8 @@ class LockService : AccessibilityService() {
         patch(emptyList())
         uncover()
         watchClock()
+        // Watch the app he just opened, so leaving it is never missed.
+        if (live != null) lookAgain()
     }
 
     private val timeUp = Runnable {

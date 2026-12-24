@@ -25,6 +25,8 @@ pin() {
   sleep 1.5; adb shell "$cmd"
 }
 adb root >/dev/null; adb wait-for-device; sleep 2
+# The whole run's log, so a miss can be explained afterwards.
+adb logcat -v time AppLock:V ActivityTaskManager:I AndroidRuntime:E '*:S' > out/full-log.txt &
 adb shell settings put system screen_off_timeout 1800000
 A=com.android.settings
 for p in com.google.android.deskclock com.google.android.contacts com.android.contacts com.google.android.calendar com.android.chrome; do
@@ -52,6 +54,8 @@ sleep 3; ok "still locked after waiting" LOCK "$(front)"
 pin 1111; sleep 1.5; shot 03-wrong-pin
 ok "wrong PIN keeps it locked" LOCK "$(front)"
 pin 2468; ok "right PIN opens the app" A "$(until_front A 6)"
+home; start $A; ok "leaving right after unlocking locks again" LOCK "$(until_front LOCK 8)"
+pin 2468; until_front A 6 >/dev/null
 sleep 8; ok "stays open while used" A "$(front)"; shot 04-opened
 adb shell am start -a android.settings.WIFI_SETTINGS >/dev/null; sleep 4
 ok "moving inside the app does not lock it" A "$(front)"
@@ -118,7 +122,8 @@ note() { adb logcat -d -s AppLockTest | grep -F "$1|" | tail -1 | sed "s/.*$1|//
 tapm() { adb shell input tap $(note "at|$1"); sleep 1.2; }
 keys() { for k in $(echo "$1" | grep -o .); do tapm "key$k"; done; }
 type_in() { adb shell input text "$1"; sleep 1.5; }
-rule() { home; adb shell am force-stop $A; set_app --es for $A --es rule "$1" >/dev/null; start $A; until_front LOCK 8 >/dev/null; sleep 2; }
+# Settings' search is its own app, so it is closed too: one miss must not spill into the next checks.
+rule() { home; adb shell am force-stop com.google.android.settings.intelligence; adb shell am force-stop $A; set_app --es for $A --es rule "$1" >/dev/null; start $A; ok "lock screen shows for $1" LOCK "$(until_front LOCK 8)"; sleep 2; }
 adb shell settings put secure show_ime_with_hard_keyboard 1
 set_app --es pin 2468 --es apps $A --es sentence I_am_about_to_doomscroll --es code QR_CODE:kitchen >/dev/null
 

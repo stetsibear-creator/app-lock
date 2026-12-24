@@ -80,6 +80,19 @@ class GateTest {
         assertTrue(g.blocked("a", 3000))
     }
 
+    @Test fun `keeps looking until an unlocked app has been left`() {
+        val g = Gate(a)
+        assertFalse(g.watching(0))
+        g.unlock("a", 0)
+        assertTrue(g.watching(100))
+        g.seen(a, 500)
+        assertTrue(g.watching(60_000))
+        g.seen(none, 61_000)
+        assertTrue(g.watching(62_000))
+        assertFalse(g.watching(63_000))
+        assertTrue(g.blocked("a", 63_000))
+    }
+
     @Test fun `pin check`() {
         val saved = PinHash.make("0427")
         assertTrue(PinHash.matches("0427", saved))

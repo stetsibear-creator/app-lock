@@ -17,6 +17,12 @@ class Gate(var locked: Set<String> = emptySet(), var relockMs: Long = 0) {
 
     fun lockAll() = passes.clear()
 
+    /**
+     * True while an unlocked app has not been left yet. Android does not always say when an app
+     * comes or goes, so the screen has to be looked at again until then.
+     */
+    fun watching(now: Long) = passes.values.any { p -> p.leftAt.let { it == null || now - it <= BLINK_MS } }
+
     /** Call with every app now on screen. */
     fun seen(visible: Set<String>, now: Long) {
         val each = passes.entries.iterator()
