@@ -84,7 +84,10 @@ class Editor(private val act: Activity, private val app: String, private val nam
                 }, 14)
             }
             button("Add another box (for and / or mixes)", top = 14, mark = "addbox") {
-                val box = Box(false, emptyList())
+                val first = boxes[0]
+                // A second box only changes something as a mix: (a or b) and (c or d), or (a and b) or (c and d).
+                if (boxes.size == 1) every = !first.all
+                val box = Box(first.all, emptyList())
                 boxes.add(box)
                 render()
                 pickSteps(box)

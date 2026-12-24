@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+# One run at a time, since they share the results branch.
+concurrency:
+  group: phone-test
+
 jobs:
   phone:
     runs-on: ubuntu-latest

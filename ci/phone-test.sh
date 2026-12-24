@@ -93,7 +93,7 @@ say "restarted: old $PID new $(adb shell pidof $ME)"
 start $A; ok "locks after being killed" LOCK "$(until_front LOCK 10)"; home
 
 # Phone lock
-adb shell locksettings set-pin 1357 >/dev/null; LOW=1; sleep 1
+adb shell locksettings set-pin 1357 >/dev/null; LOW=1; sleep 6
 start $A; until_front LOCK 8 >/dev/null; sleep 3; shot 10-phone-lock
 adb shell input text 1357; adb shell input keyevent ENTER
 ok "phone lock opens the app" A "$(until_front A 8)"; sleep 3; ok "and it stays open" A "$(front)"; home
@@ -167,7 +167,7 @@ set_app --es scan QR_CODE:kitchen >/dev/null; ok "the saved code opens it" A "$(
 rule any/any:THUMB; shot 33-no-thumbprint; keys 2468
 ok "no thumbprint set up, so the PIN opens it" A "$(until_front A 6)"
 
-adb shell locksettings set-pin 1357 >/dev/null
+adb shell locksettings set-pin 1357 >/dev/null; sleep 6
 rule all/all:PIN,PHONE; tapm "App PIN"; keys 2468; sleep 1; ok "PIN alone is not enough for PIN and phone lock" LOCK "$(front)"
 tapm "Use phone lock"; sleep 2; shot 34-phone-step; adb shell input text 1357; adb shell input keyevent ENTER
 ok "PIN and phone lock open it" A "$(until_front A 8)"; home
