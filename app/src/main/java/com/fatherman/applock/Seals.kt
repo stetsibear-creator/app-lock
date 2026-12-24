@@ -1,0 +1,112 @@
+package com.fatherman.applock
+
+import android.accessibilityservice.AccessibilityService
+import android.annotation.TargetApi
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.hardware.HardwareBuffer
+import android.util.Log
+import android.util.Size
+import android.view.SurfaceControl
+import java.util.concurrent.Executor
+import java.util.function.IntConsumer
+
+/**
+ * Puts "Locked" inside an app's own window. Android photographs the window with it when the app is
+ * left, so the picture on the recent apps screen is "Locked" itself: it slides, tilts and shrinks
+ * with its card and can't lie over anything else.
+ */
+@TargetApi(34)
+class Seals(private val service: AccessibilityService) {
+    private class One(val app: String, val sc: SurfaceControl)
+
+    private val up = HashMap<Int, One>()
+    private val pictures = HashMap<Size, HardwareBuffer>()
+
+    /** Newer Android tells whether it worked. */
+    private val withAnswer = try {
+        AccessibilityService::class.java.getMethod(
+            "attachAccessibilityOverlayToWindow",
+            Int::class.javaPrimitiveType, SurfaceControl::class.java, Executor::class.java, IntConsumer::class.java
+        )
+    } catch (_: NoSuchMethodException) {
+        null
+    }
+
+    fun has(window: Int) = window in up
+    fun any() = up.isNotEmpty()
+    fun apps() = up.values.mapTo(HashSet()) { it.app }
+
+    /** Made ahead of time, so sealing is instant. */
+    fun prepare(size: Size) = pictures.getOrPut(size) {
+        val b = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        c.drawColor(Look.SURFACE)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = Look.TEXT
+        p.textAlign = Paint.Align.CENTER
+        // The picture is shown at a bit over half size.
+        p.textSize = 32f * service.resources.displayMetrics.scaledDensity
+        c.drawText("Locked", size.width / 2f, size.height / 2f - (p.ascent() + p.descent()) / 2, p)
+        b.copy(Bitmap.Config.HARDWARE, false).hardwareBuffer
+    }
+
+    fun put(app: String, window: Int, size: Size, worked: () -> Unit) {
+        up.remove(window)?.let { drop(it) }
+        try {
+            val sc = SurfaceControl.Builder().setName("Locked").setFormat(PixelFormat.RGBA_8888)
+                .setBufferSize(size.width, size.height).build()
+            val one = One(app, sc)
+            up[window] = one
+            SurfaceControl.Transaction().use { t ->
+                t.setBuffer(sc, prepare(size))
+                t.setOpaque(sc, true)
+                t.setPosition(sc, 0f, 0f)
+                t.setLayer(sc, 1_000_000)
+                t.setVisibility(sc, true)
+                t.apply()
+            }
+            if (withAnswer == null) {
+                service.attachAccessibilityOverlayToWindow(window, sc)
+                worked()
+            } else withAnswer.invoke(service, window, sc, service.mainExecutor, IntConsumer { result ->
+                if (up[window] !== one) return@IntConsumer
+                if (result == 0) worked()
+                else {
+                    // Its window was not ready. The next look tries again.
+                    Log.w(LockService.TAG, "no seal on $app: $result")
+                    up.remove(window)
+                    drop(one)
+                }
+            })
+        } catch (t: Throwable) {
+            Log.w(LockService.TAG, "no seal on $app", t)
+            up.remove(window)?.let { drop(it) }
+        }
+    }
+
+    fun take(app: String) {
+        val ids = up.filterValues { it.app == app }.keys.toList()
+        for (id in ids) up.remove(id)?.let { drop(it) }
+    }
+
+    fun takeAll() {
+        up.values.forEach { drop(it) }
+        up.clear()
+    }
+
+    private fun drop(one: One) {
+        if (!one.sc.isValid) return
+        SurfaceControl.Transaction().use { t ->
+            // Hidden first: if attaching is still on its way, it must not show up afterwards.
+            t.setVisibility(one.sc, false)
+            t.setAlpha(one.sc, 0f)
+            t.reparent(one.sc, null)
+            t.apply()
+        }
+        one.sc.release()
+    }
+}

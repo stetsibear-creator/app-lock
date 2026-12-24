@@ -17,6 +17,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
+import android.util.Size
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -64,6 +65,7 @@ class LockService : AccessibilityService() {
     override fun onServiceConnected() {
         live = this
         Session.load(this)
+        if (Build.VERSION.SDK_INT >= 34) seals = Seals(this).also { it.prepare(screenArea().let { r -> Size(r.width(), r.height()) }) }
         registerReceiver(screen, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_USER_PRESENT)
@@ -76,6 +78,8 @@ class LockService : AccessibilityService() {
         main.removeCallbacksAndMessages(null)
         shade(emptyList())
         unlocked()
+        seals?.takeAll()
+        seals = null
         try {
             unregisterReceiver(screen)
         } catch (_: IllegalArgumentException) {
@@ -86,7 +90,7 @@ class LockService : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
-        if (Session.gate.locked.isEmpty()) return
+        if (Session.gate.locked.isEmpty()) return sealed.clear()
         if (e.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
             // Cards or home screen pages are moving: a box can't keep up, so take it away until they stop.
             if (e.packageName?.toString() in recentsOwners()) {
@@ -96,6 +100,7 @@ class LockService : AccessibilityService() {
             return
         }
         if (e.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            leaving(e)
             closedAll(e)
             return iconTapped(e)
         }
@@ -105,6 +110,80 @@ class LockService : AccessibilityService() {
             if (pkg != null && pkg in Session.gate.locked && isActivity(pkg, e.className?.toString())) pkg else null
         } else null
         check(opened)
+    }
+
+    private var seals: Seals? = null
+
+    /** Apps whose picture on the recent apps screen is "Locked" itself, so no box is needed. */
+    private val sealed = HashSet<String>()
+
+    private class Front(val app: String, val window: Int, val size: Size)
+
+    /** Windows of the apps on his list that were on screen at the last look. */
+    private var fronts = emptyList<Front>()
+    private var alone = emptySet<String>()
+    private var leavingUntil = 0L
+    private val goneAt = HashMap<String, Long>()
+
+    private fun seal(f: Front, inTime: Boolean) {
+        seals?.put(f.app, f.window, f.size) { if (inTime) sealed.add(f.app) }
+    }
+
+    /** Home or recent apps was pressed: seal the app before Android takes its picture. */
+    private fun leaving(e: AccessibilityEvent) {
+        val s = seals ?: return
+        if (fronts.isEmpty() || e.packageName?.toString() != "com.android.systemui") return
+        val said = (e.text.map { it?.toString() } + e.contentDescription?.toString()).filterNotNull().map { it.trim().lowercase() }
+        if (said.none { it in LEAVE } && !panelDown()) return
+        val now = Session.now()
+        fronts.filter { !s.has(it.window) }.forEach { seal(it, true) }
+        leavingUntil = now + 600
+        lookAgain(100)
+    }
+
+    /**
+     * Keeps "Locked" inside apps that are locked or being left, and takes it out as soon as
+     * an app he may use is in front.
+     */
+    private fun sealing(open: List<Pair<String, AccessibilityWindowInfo>>, now: Long) {
+        val s = seals ?: return
+        val gate = Session.gate
+        sealed.retainAll(gate.locked)
+        // Nothing listed: something lies over everything for a moment.
+        if (open.isEmpty()) return
+        val screen = screenArea()
+        fronts = open.filter { it.first in gate.locked }.map { (app, w) ->
+            val r = Rect().also { w.getBoundsInScreen(it) }
+            val full = r.width() > screen.width() * 0.95f && r.height() > screen.height() * 0.8f
+            Front(app, w.id, if (full) Size(screen.width(), screen.height()) else Size(maxOf(r.width(), 1), maxOf(r.height(), 1)))
+        }
+        val here = fronts.mapTo(HashSet()) { it.app }
+        val away = onRecents || open.any { it.first == launcher }
+        for (app in here) {
+            val shut = gate.blocked(app, now)
+            if (shut) {
+                // Back on screen, maybe with a new window surface.
+                if (goneAt.remove(app) != null) s.take(app)
+                fronts.filter { it.app == app && !s.has(it.window) }.forEach { seal(it, true) }
+            } else if (away) {
+                // Only when leaving. An app that is just opening must not flash "Locked".
+                if (app in alone) fronts.filter { it.app == app && !s.has(it.window) }.forEach { seal(it, false) }
+            } else if (now >= leavingUntil) {
+                s.take(app)
+                sealed.remove(app)
+            }
+            goneAt.remove(app)
+        }
+        if (away) leavingUntil = 0
+        alone = if (away) alone.intersect(here) else here
+        for (app in s.apps()) if (app !in here) {
+            val since = goneAt.getOrPut(app) { now }
+            // The picture has been taken by now. On the recent apps screen the window itself may still be shown.
+            if (!onRecents && now - since > 1000) {
+                s.take(app)
+                goneAt.remove(app)
+            }
+        }
     }
 
     /** The "Close all" button on the recent apps screen. */
@@ -186,7 +265,7 @@ class LockService : AccessibilityService() {
                     val at = Rect()
                     node.getBoundsInScreen(at)
                     here[pkg] = at.exactCenterX() / wide
-                    if (gate.blocked(pkg, now)) cardAround(node, wide, tall)?.let { (n, card) -> hide.putIfAbsent(card, n) }
+                    if (gate.blocked(pkg, now) && pkg !in sealed) cardAround(node, wide, tall)?.let { (n, card) -> hide.putIfAbsent(card, n) }
                 }
             }
         }
@@ -214,7 +293,12 @@ class LockService : AccessibilityService() {
             over.minByOrNull { it.at.left }?.let { area.right = minOf(area.right, (it.at.left + it.round).toInt()) }
             if (!area.intersect(0, 0, wide, tall) || area.width() < 3) return@mapNotNull null
             anchors.add(node to card)
-            Cover(area, mine.at, mine.round, holes, mine.slant)
+            // A little smaller than the picture, so it never touches anything beside it.
+            val spare = dp(2f).toInt()
+            Cover(
+                area, Rect(mine.at).apply { inset(spare, spare) }, mine.round,
+                holes.map { Hole(Rect(it.at).apply { inset(-spare, -spare) }, it.round + spare) }, mine.slant
+            )
         }
     }
 
@@ -263,13 +347,8 @@ class LockService : AccessibilityService() {
         val shut = ticked.filter { it != launcher && Session.gate.blocked(it, now) }.toSet()
         if (shut.isEmpty()) return emptyList()
         val screen = screenArea()
-        // The pulled-down notification panel lies over the home screen: no boxes on top of it.
-        val panelDown = windows.any { w ->
-            w.type == AccessibilityWindowInfo.TYPE_SYSTEM &&
-                Rect().also { w.getBoundsInScreen(it) }.height() > screen.height() / 2 &&
-                w.root?.packageName?.toString() == "com.android.systemui"
-        }
-        if (panelDown) return emptyList()
+        // No boxes on top of the pulled-down notification panel.
+        if (panelDown()) return emptyList()
         val found = ArrayList<Cover>()
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
@@ -297,6 +376,16 @@ class LockService : AccessibilityService() {
             }
         }
         return found
+    }
+
+    /** The notification panel lies over the screen. */
+    private fun panelDown(): Boolean {
+        val tall = screenArea().height()
+        return windows.any { w ->
+            w.type == AccessibilityWindowInfo.TYPE_SYSTEM &&
+                Rect().also { w.getBoundsInScreen(it) }.height() > tall / 2 &&
+                w.root?.packageName?.toString() == "com.android.systemui"
+        }
     }
 
     /** How round this phone makes the corners of widgets. */
@@ -475,6 +564,7 @@ class LockService : AccessibilityService() {
         gate.seen(seen, now)
         anchors.clear()
         preview(readRecents(now) + widgets(now) + floating())
+        sealing(open, now)
 
         val app = seen.firstOrNull { gate.blocked(it, now) }
         val lockUp = LockActivity.shownFor
@@ -490,6 +580,7 @@ class LockService : AccessibilityService() {
             if (lockUp != null) lookAgain()
             else if (wanted.isNotEmpty() && shades.isEmpty()) lookAgain(50)
             else if (onRecents) lookAgain(100)
+            else if (seals?.any() == true) lookAgain(100)
             else if (shades.isNotEmpty()) lookAgain(250)
             else if (gate.watching(now)) lookAgain(500)
             else if (gate.open(now).isNotEmpty()) lookAgain(2000)
@@ -503,6 +594,8 @@ class LockService : AccessibilityService() {
             performGlobalAction(GLOBAL_ACTION_HOME)
             return uncover()
         }
+        // Seal it before the lock screen goes over it, since that is when Android takes its picture.
+        if (seals != null && now - coveredAt < 350 && open.none { it.first == app }) return lookAgain(50)
         if (launchedFor != app || now - launchedAt > 1200) {
             launchedFor = app
             launchedAt = now
@@ -512,7 +605,7 @@ class LockService : AccessibilityService() {
     }
 
     private val again = Runnable {
-        if (cover != null || patches.isNotEmpty() || shades.isNotEmpty() || wanted.isNotEmpty() || onRecents || LockActivity.shownFor != null || notLocked.isNotEmpty() || Session.gate.open(Session.now()).isNotEmpty()) check()
+        if (cover != null || patches.isNotEmpty() || seals?.any() == true || shades.isNotEmpty() || wanted.isNotEmpty() || onRecents || LockActivity.shownFor != null || notLocked.isNotEmpty() || Session.gate.open(Session.now()).isNotEmpty()) check()
     }
 
     private fun lookAgain(after: Long = 250) {
@@ -529,6 +622,8 @@ class LockService : AccessibilityService() {
     }
 
     fun unlocked() {
+        val now = Session.now()
+        seals?.let { s -> s.apps().filter { !Session.gate.blocked(it, now) }.forEach { s.take(it) } }
         patch(emptyList())
         uncover()
         watchClock()
@@ -625,6 +720,7 @@ class LockService : AccessibilityService() {
 
     companion object {
         const val TAG = "AppLock"
+        private val LEAVE = setOf("home", "recents", "recent apps", "overview")
         var live: LockService? = null
             private set
     }
