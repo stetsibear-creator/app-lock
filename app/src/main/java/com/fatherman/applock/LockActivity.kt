@@ -74,10 +74,11 @@ class LockActivity : Activity() {
         pad = PinPad(this) { tryPin(it) }
         col.add(pad, 22)
         if (canAsk()) col.add(pill("Use thumbprint or phone lock", true) { ask() }, 26, LinearLayout.LayoutParams.WRAP_CONTENT)
-        col.add(pill("Don't open it") { leave() }, 10, LinearLayout.LayoutParams.WRAP_CONTENT)
+        col.add(pill("Don't open it") { leave() }, if (canAsk()) 12 else 26, LinearLayout.LayoutParams.WRAP_CONTENT)
 
         val scroll = ScrollView(this)
         scroll.isFillViewport = true
+        scroll.defaultFocusHighlightEnabled = false
         scroll.addView(col)
         scroll.setBackgroundColor(Look.BG)
         setContentView(scroll)
@@ -97,6 +98,7 @@ class LockActivity : Activity() {
         }
         if (shownFor != app) {
             shownFor = app
+            android.util.Log.i(LockService.TAG, "lock screen up for $app")
             LockService.live?.lockShown(app)
         }
         if (!asked && canAsk()) ask()
