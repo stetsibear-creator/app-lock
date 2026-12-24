@@ -54,9 +54,9 @@ class RuleTest {
     }
 
     @Test fun `typed sentence must match`() {
-        assertTrue(sameSentence(" I\u2019m doomscrolling. ", "I'm doomscrolling."))
-        assertFalse(sameSentence("i'm doomscrolling.", "I'm doomscrolling."))
-        assertFalse(sameSentence("", ""))
+        assertEquals(100, accuracy("I\u2019m doomscrolling. ", "I'm doomscrolling."))
+        assertEquals(94, accuracy("i'm doomscrolling.", "I'm doomscrolling."))
+        assertEquals(0, accuracy("", ""))
     }
 
     @Test fun `picked minutes run out even while in use`() {

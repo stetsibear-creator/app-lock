@@ -55,7 +55,7 @@ class LockActivity : Activity() {
 
     private fun open(i: Intent) {
         app = i.getStringExtra(APP) ?: ""
-        rule = Store(this).rule(app).usable { canDo(it) }
+        rule = Store(this).rule(app).usable { canDo(it, app) }
         start()
     }
 
@@ -192,7 +192,7 @@ class LockActivity : Activity() {
             else -> {
                 current = step
                 // Posted, so a screen is never taken down from inside its own text or touch handling.
-                val c = challenge(this, step) { m -> window.decorView.post { if (current == step) complete(step, m) } }
+                val c = challenge(this, step, app) { m -> window.decorView.post { if (current == step) complete(step, m) } }
                 page {
                     add(c.view, 16)
                     if (rule.steps.size > 1) button("Back to the list", false, 22) { showList() }

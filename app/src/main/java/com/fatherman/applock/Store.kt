@@ -32,9 +32,19 @@ class Store(ctx: Context) {
     /** The rule saved last, offered for the next app. */
     val lastRule get() = Rule.load(p.getString("last", null))
 
+    /** The one sentence older builds shared. Apps locked back then keep it until changed. */
     var sentence: String
         get() = p.getString("sentence", "")!!
         set(v) = p.edit().putString("sentence", v).apply()
+
+    fun sentence(app: String): String =
+        p.getString("sentence:$app", null) ?: if (app == own || app in apps) sentence else ""
+
+    /** How much of the sentence has to be right, in percent. */
+    fun accuracy(app: String) = p.getInt("accuracy:$app", 100)
+
+    fun setSentence(app: String, text: String, accuracy: Int) =
+        p.edit().putString("sentence:$app", text).putInt("accuracy:$app", accuracy).apply()
 
     /** The barcode or QR code he saved. */
     var code: String

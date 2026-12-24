@@ -5,7 +5,7 @@ enum class Step(val title: String, val hint: String) {
     PIN("App PIN", "Type your 4-digit PIN, then press OK"),
     THUMB("Thumbprint", "Touch the fingerprint sensor"),
     PHONE("Phone lock", "Your screen lock. Android's box may show App Lock"),
-    SENTENCE("Type my sentence", "Type your own sentence exactly"),
+    SENTENCE("Type my sentence", "Type your own sentence, as exactly as you set"),
     MATH("Math problems", "Solve 3 problems"),
     WAIT("Wait 30 seconds", "Sit through a countdown"),
     WHY("Say why", "Write why you are opening it"),
@@ -65,9 +65,15 @@ data class Rule(val all: Boolean, val groups: List<Group>) {
     }
 }
 
-/** Typed text counts as the same if only curly quotes or outer spaces differ. */
-fun sameSentence(typed: String, wanted: String): Boolean {
-    fun plain(s: String) = s.replace('\u2019', '\'').replace('\u2018', '\'')
-        .replace('\u201C', '"').replace('\u201D', '"').trim()
-    return wanted.isNotBlank() && plain(typed) == plain(wanted)
+/** Curly quotes and line breaks never count against him. */
+fun plainText(s: String) = s.replace("\n", "").replace('\u2019', '\'').replace('\u2018', '\'')
+    .replace('\u201C', '"').replace('\u201D', '"')
+
+/** Percent of the sentence typed right, comparing letter 1 with letter 1, 2 with 2, and so on. */
+fun accuracy(typed: String, wanted: String): Int {
+    val a = plainText(typed).trimEnd()
+    val b = plainText(wanted).trim()
+    if (b.isEmpty()) return 0
+    val right = (0 until minOf(a.length, b.length)).count { a[it] == b[it] }
+    return right * 100 / maxOf(a.length, b.length)
 }

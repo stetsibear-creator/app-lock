@@ -3,6 +3,8 @@ package com.fatherman.applock
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.res.ColorStateList
+import android.graphics.drawable.RippleDrawable
 import android.hardware.Sensor
 import android.hardware.SensorManager
 import android.text.InputType
@@ -10,6 +12,7 @@ import android.view.Gravity
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import com.fatherman.applock.Look.add
 import com.fatherman.applock.Look.box
 import com.fatherman.applock.Look.dp
@@ -28,6 +31,9 @@ class Editor(private val act: Activity, private val app: String, private val nam
     private var dialog: AlertDialog? = null
     private var scanner: CodeScanner? = null
     private var problem = ""
+    // Kept here until Save, so Cancel really changes nothing.
+    private var sentence = store.sentence(app)
+    private var accuracy = store.accuracy(app)
     val view = ScrollView(act)
 
     init {
@@ -109,7 +115,12 @@ class Editor(private val act: Activity, private val app: String, private val nam
             }
             setup(r.steps)
             if (problem.isNotEmpty()) add(act.words(problem, 15f, Look.BAD), 14)
-            button(if (own || app in store.apps) "Save" else "Save and lock $name", true, 18, "save") { save() }
+            val keep = context.pill(if (own || app in store.apps) "Save" else "Save and lock $name", true) { save() }
+            keep.textSize = 22f
+            keep.minHeight = act.dp(76)
+            keep.background = RippleDrawable(ColorStateList.valueOf(0x44FFFFFF), act.box(Look.SAVE, 38), null)
+            TestHooks.mark(keep, "save")
+            add(keep, 22)
             button("Cancel (change nothing)", mark = "cancel") { done() }
         }
         val y = view.scrollY
@@ -121,9 +132,9 @@ class Editor(private val act: Activity, private val app: String, private val nam
     private fun LinearLayout.setup(steps: List<Step>) {
         fun note(s: String) = add(act.words(s, 15f, Look.DIM), 14)
         if (Step.SENTENCE in steps) {
-            val s = store.sentence
-            note(if (s.isBlank()) "Your sentence (same for every app): not set yet." else "Your sentence (same for every app): \"$s\"")
-            button(if (s.isBlank()) "Set my sentence" else "Change my sentence", top = 8) { askSentence() }
+            val who = if (own) "App Lock" else name
+            note(if (sentence.isBlank()) "Your sentence for $who: not set yet." else "Your sentence for $who: \"$sentence\"\nHow much must be right: $accuracy%")
+            button(if (sentence.isBlank()) "Set my sentence" else "Change sentence or percent", top = 8) { askSentence() }
         }
         if (Step.CODE in steps) {
             val saved = store.code.isNotEmpty() && act.has(Manifest.permission.CAMERA)
@@ -167,14 +178,33 @@ class Editor(private val act: Activity, private val app: String, private val nam
     private fun askSentence() {
         val e = EditText(act)
         e.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-        e.setText(store.sentence)
+        e.setText(sentence)
         e.hint = "I know I'm about to doomscroll."
+        val label = act.words("How much must be right: $accuracy%", 16f)
+        val bar = SeekBar(act)
+        bar.max = 50
+        bar.progress = accuracy - 50
+        bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {
+                label.text = "How much must be right: ${p + 50}%"
+            }
+            override fun onStartTrackingTouch(s: SeekBar) {}
+            override fun onStopTrackingTouch(s: SeekBar) {}
+        })
+        val col = LinearLayout(act)
+        col.orientation = LinearLayout.VERTICAL
+        col.setPadding(act.dp(20), act.dp(8), act.dp(20), 0)
+        col.add(e)
+        col.add(label, 18)
+        col.add(bar, 8)
+        col.add(act.words("Slide from 50% to 100%. At 100% every letter must be right.", 13f, Look.DIM), 6)
         dialog?.dismiss()
         dialog = AlertDialog.Builder(act)
             .setTitle("The sentence you will type")
-            .setView(e)
-            .setPositiveButton("Save") { _, _ ->
-                store.sentence = e.text.toString().replace('\n', ' ').trim()
+            .setView(col)
+            .setPositiveButton("OK") { _, _ ->
+                sentence = e.text.toString().replace('\n', ' ').trim()
+                accuracy = bar.progress + 50
                 problem = ""
                 render()
             }
@@ -211,13 +241,14 @@ class Editor(private val act: Activity, private val app: String, private val nam
         val r = rule()
         problem = when {
             r.groups.isEmpty() -> "Pick at least one way first."
-            Step.SENTENCE in r.steps && store.sentence.isBlank() -> "Set your sentence first, or take that way out."
+            Step.SENTENCE in r.steps && sentence.isBlank() -> "Set your sentence first, or take that way out."
             Step.CODE in r.steps && (store.code.isEmpty() || !act.has(Manifest.permission.CAMERA)) -> "Save a code first, or take that way out."
             Step.STEPS in r.steps && !act.has(Manifest.permission.ACTIVITY_RECOGNITION) -> "Allow step counting first, or take that way out."
             else -> ""
         }
         if (problem.isNotEmpty()) return render()
         store.setRule(app, r)
+        if (Step.SENTENCE in r.steps) store.setSentence(app, sentence, accuracy)
         if (!own) store.apps = store.apps + app
         done()
     }

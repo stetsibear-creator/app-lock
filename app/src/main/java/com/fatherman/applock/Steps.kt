@@ -12,7 +12,11 @@ import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STR
 import android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import android.text.Editable
 import android.text.InputType
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.TextWatcher
+import android.text.style.BackgroundColorSpan
+import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.InputMethodManager
@@ -43,10 +47,10 @@ object TestHooks {
 }
 
 /** Whether this phone can do a way right now. */
-fun Context.canDo(step: Step): Boolean = when (step) {
+fun Context.canDo(step: Step, app: String = ""): Boolean = when (step) {
     Step.THUMB -> getSystemService(BiometricManager::class.java).canAuthenticate(BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
     Step.PHONE -> getSystemService(BiometricManager::class.java).canAuthenticate(DEVICE_CREDENTIAL) == BiometricManager.BIOMETRIC_SUCCESS
-    Step.SENTENCE -> Store(this).sentence.isNotBlank()
+    Step.SENTENCE -> Store(this).sentence(app).isNotBlank()
     Step.CODE -> Store(this).code.isNotEmpty() && has(Manifest.permission.CAMERA)
     Step.STEPS -> has(Manifest.permission.ACTIVITY_RECOGNITION) &&
         (TestHooks.note != null || getSystemService(SensorManager::class.java).getDefaultSensor(Sensor.TYPE_STEP_DETECTOR) != null)
@@ -100,7 +104,7 @@ fun EditText.openKeyboard() {
 class Challenge(val view: View, val close: () -> Unit = {})
 
 /** Every way except the PIN, thumbprint and phone lock. */
-fun challenge(ctx: Context, step: Step, done: (minutes: Int?) -> Unit): Challenge {
+fun challenge(ctx: Context, step: Step, app: String, done: (minutes: Int?) -> Unit): Challenge {
     val col = LinearLayout(ctx)
     col.orientation = LinearLayout.VERTICAL
     col.gravity = Gravity.CENTER_HORIZONTAL
@@ -112,13 +116,43 @@ fun challenge(ctx: Context, step: Step, done: (minutes: Int?) -> Unit): Challeng
 
     when (step) {
         Step.SENTENCE -> {
-            val wanted = Store(ctx).sentence
-            col.add(say("Type this exactly:"))
-            col.add(say(wanted, 20f, Look.TEXT), 12)
-            val note = say("Capital letters and punctuation count.", 14f)
-            val box = typingBox(ctx) { if (sameSentence(it, wanted)) done(null) }
+            val wanted = Store(ctx).sentence(app)
+            val need = Store(ctx).accuracy(app)
+            col.add(say("Type this:"))
+            val shown = say(wanted, 20f, Look.TEXT)
+            col.add(shown, 12)
+            // What he has passed turns grey; the letter to type now is a white block.
+            fun follow(at: Int) {
+                val t = SpannableString(wanted)
+                val n = minOf(at, wanted.length)
+                fun mark(span: Any, from: Int, to: Int) = t.setSpan(span, from, to, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                if (n > 0) {
+                    mark(BackgroundColorSpan(Look.RAISED), 0, n)
+                    mark(ForegroundColorSpan(Look.DIM), 0, n)
+                }
+                if (n < wanted.length) {
+                    mark(BackgroundColorSpan(Look.ACCENT), n, n + 1)
+                    mark(ForegroundColorSpan(Look.BG), n, n + 1)
+                }
+                shown.text = t
+            }
+            follow(0)
+            val note = say("Need $need% right. Capital letters and punctuation count.", 14f)
+            val unlock = button("Unlock", true) { done(null) }
+            fun allow(yes: Boolean) {
+                unlock.isEnabled = yes
+                unlock.alpha = if (yes) 1f else 0.35f
+            }
+            allow(false)
+            val box = typingBox(ctx) {
+                follow(plainText(it).length)
+                val right = accuracy(it, wanted)
+                note.text = "Right so far: $right%. Need $need%."
+                allow(right >= need)
+            }
             col.add(box, 16)
             col.add(note, 8)
+            col.add(unlock, 14, LinearLayout.LayoutParams.WRAP_CONTENT)
             box.openKeyboard()
         }
         Step.LETTERS -> {

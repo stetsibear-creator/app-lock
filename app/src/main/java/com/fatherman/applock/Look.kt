@@ -22,6 +22,7 @@ object Look {
     const val DIM = 0xFFA8A8A8.toInt()
     const val GOOD = 0xFFFFFFFF.toInt()
     const val BAD = 0xFFFFFFFF.toInt()
+    const val SAVE = 0xFF2ECC71.toInt()
 
     fun Context.dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
