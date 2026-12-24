@@ -169,6 +169,7 @@ class MainActivity : Activity() {
     private fun draw() {
         top.removeAllViews()
         top.add(words("App Lock", 28f, bold = true))
+        top.add(words("Version " + packageManager.getPackageInfo(packageName, 0).longVersionCode, 14f, Look.DIM))
         val on = serviceOn()
         val ready = store.hasPin && on
         val count = store.apps.size

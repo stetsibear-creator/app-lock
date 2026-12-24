@@ -50,6 +50,7 @@ class LockService : AccessibilityService() {
         override fun onReceive(ctx: Context, i: Intent) {
             if (i.action == Intent.ACTION_SCREEN_OFF) {
                 Session.gate.screenOff(Session.now())
+                lockNotes()
                 Session.settingsOpenUntil = 0
                 unlocked()
             } else check()
@@ -289,7 +290,18 @@ class LockService : AccessibilityService() {
         .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && !it.isInPictureInPictureMode }
         .mapNotNull { w -> w.root?.packageName?.let { it.toString() to w } }
 
+    /** Apps unlocked at the last look. */
+    private var notLocked = emptySet<String>()
+
+    /** When one of them locks, its notifications that are already showing get swapped. */
+    private fun lockNotes() {
+        val open = Session.gate.open(Session.now()).toSet()
+        if (!open.containsAll(notLocked)) NoteService.live?.sweep()
+        notLocked = open
+    }
+
     fun check(opened: String? = null) {
+        lockNotes()
         val gate = Session.gate
         // Alarms and calls that show over the phone's own lock screen are left alone.
         if (!getSystemService(PowerManager::class.java).isInteractive ||
@@ -346,7 +358,7 @@ class LockService : AccessibilityService() {
     }
 
     private val again = Runnable {
-        if (cover != null || patches.isNotEmpty() || shades.isNotEmpty() || onRecents || LockActivity.shownFor != null || Session.gate.open(Session.now()).isNotEmpty()) check()
+        if (cover != null || patches.isNotEmpty() || shades.isNotEmpty() || onRecents || LockActivity.shownFor != null || notLocked.isNotEmpty() || Session.gate.open(Session.now()).isNotEmpty()) check()
     }
 
     private fun lookAgain(after: Long = 250) {

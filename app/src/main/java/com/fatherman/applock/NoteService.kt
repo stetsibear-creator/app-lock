@@ -12,6 +12,7 @@ import android.service.notification.StatusBarNotification
 class NoteService : NotificationListenerService() {
     override fun onListenerConnected() {
         live = this
+        Session.load(this)
         sweep()
     }
 
@@ -30,7 +31,8 @@ class NoteService : NotificationListenerService() {
         val app = sbn.packageName
         if (app == packageName) return
         val store = Store(this)
-        if (!store.hasPin || app !in store.apps || !store.hidesNotes(app)) return
+        // Only while the app is really locked: open or not yet due, its notifications show as normal.
+        if (!store.hidesNotes(app) || !Session.gate.blocked(app, Session.now())) return
         // Calls and running controls (music, timers) are left alone: hiding them could lose a call.
         if (!sbn.isClearable || sbn.notification.category == Notification.CATEGORY_CALL) return
 

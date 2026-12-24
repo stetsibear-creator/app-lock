@@ -184,7 +184,7 @@ class Editor(private val act: Activity, private val app: String, private val nam
                 tick.buttonTintList = ColorStateList.valueOf(Look.TEXT)
                 tick.contentDescription = "Lock its notifications too"
                 tick.setOnClickListener { flip() }
-                row("Lock its notifications too", "They show only the app's name, none of the content", tick, "notes") { flip() }
+                row("Lock its notifications too", "While it is locked, they show only the app's name", tick, "notes") { flip() }
             }
         }
 
