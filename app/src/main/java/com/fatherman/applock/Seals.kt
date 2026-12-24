@@ -21,7 +21,7 @@ import java.util.function.IntConsumer
  */
 @TargetApi(34)
 class Seals(private val service: AccessibilityService) {
-    private class One(val app: String, val sc: SurfaceControl)
+    private class One(val app: String, val size: Size, val sc: SurfaceControl, var before: One?)
 
     private val up = HashMap<Int, One>()
     private val pictures = HashMap<Size, HardwareBuffer>()
@@ -36,7 +36,7 @@ class Seals(private val service: AccessibilityService) {
         null
     }
 
-    fun has(window: Int) = window in up
+    fun has(window: Int, size: Size) = up[window]?.size == size
     fun any() = up.isNotEmpty()
     fun apps() = up.values.mapTo(HashSet()) { it.app }
 
@@ -55,11 +55,12 @@ class Seals(private val service: AccessibilityService) {
     }
 
     fun put(app: String, window: Int, size: Size, worked: () -> Unit) {
-        up.remove(window)?.let { drop(it) }
+        // One of the wrong size stays until the new one is in place.
+        val old = up.remove(window)
         try {
             val sc = SurfaceControl.Builder().setName("Locked").setFormat(PixelFormat.RGBA_8888)
                 .setBufferSize(size.width, size.height).build()
-            val one = One(app, sc)
+            val one = One(app, size, sc, old)
             up[window] = one
             SurfaceControl.Transaction().use { t ->
                 t.setBuffer(sc, prepare(size))
@@ -71,8 +72,12 @@ class Seals(private val service: AccessibilityService) {
             }
             if (withAnswer == null) {
                 service.attachAccessibilityOverlayToWindow(window, sc)
+                old?.let { drop(it) }
+                one.before = null
                 worked()
             } else withAnswer.invoke(service, window, sc, service.mainExecutor, IntConsumer { result ->
+                old?.let { drop(it) }
+                one.before = null
                 if (up[window] !== one) return@IntConsumer
                 if (result == 0) worked()
                 else {
@@ -85,6 +90,7 @@ class Seals(private val service: AccessibilityService) {
         } catch (t: Throwable) {
             Log.w(LockService.TAG, "no seal on $app", t)
             up.remove(window)?.let { drop(it) }
+            old?.let { drop(it) }
         }
     }
 
@@ -99,6 +105,8 @@ class Seals(private val service: AccessibilityService) {
     }
 
     private fun drop(one: One) {
+        one.before?.let { drop(it) }
+        one.before = null
         if (!one.sc.isValid) return
         SurfaceControl.Transaction().use { t ->
             // Hidden first: if attaching is still on its way, it must not show up afterwards.

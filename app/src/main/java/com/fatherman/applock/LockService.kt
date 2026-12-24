@@ -125,6 +125,24 @@ class LockService : AccessibilityService() {
     private var leavingUntil = 0L
     private val goneAt = HashMap<String, Long>()
 
+    /**
+     * The window's own size. Its place on the screen won't do: while it opens or closes, that is
+     * the shrunken size of the animation.
+     */
+    private fun realSize(w: AccessibilityWindowInfo, screen: Rect): Size {
+        val own = Rect()
+        w.root?.getBoundsInWindow(own)
+        val wide = own.right
+        val tall = own.bottom
+        return when {
+            wide <= 1 || tall <= 1 -> Size(screen.width(), screen.height())
+            // Full screen, whether or not it counts the bars at the top and bottom.
+            wide > screen.width() * 0.95f && tall > screen.height() * 0.8f ->
+                Size(maxOf(wide, screen.width()), maxOf(tall, screen.height()))
+            else -> Size(wide, tall)
+        }
+    }
+
     private fun seal(f: Front, inTime: Boolean) {
         seals?.put(f.app, f.window, f.size) { if (inTime) sealed.add(f.app) }
     }
@@ -134,9 +152,9 @@ class LockService : AccessibilityService() {
         val s = seals ?: return
         if (fronts.isEmpty() || e.packageName?.toString() != "com.android.systemui") return
         val said = (e.text.map { it?.toString() } + e.contentDescription?.toString()).filterNotNull().map { it.trim().lowercase() }
-        if (said.none { it in LEAVE } && !panelDown()) return
+        if (said.none { it in LEAVE || it.startsWith("recent") } && !panelDown()) return
         val now = Session.now()
-        fronts.filter { !s.has(it.window) }.forEach { seal(it, true) }
+        fronts.filter { !s.has(it.window, it.size) }.forEach { seal(it, true) }
         leavingUntil = now + 600
         lookAgain(100)
     }
@@ -152,11 +170,7 @@ class LockService : AccessibilityService() {
         // Nothing listed: something lies over everything for a moment.
         if (open.isEmpty()) return
         val screen = screenArea()
-        fronts = open.filter { it.first in gate.locked }.map { (app, w) ->
-            val r = Rect().also { w.getBoundsInScreen(it) }
-            val full = r.width() > screen.width() * 0.95f && r.height() > screen.height() * 0.8f
-            Front(app, w.id, if (full) Size(screen.width(), screen.height()) else Size(maxOf(r.width(), 1), maxOf(r.height(), 1)))
-        }
+        fronts = open.filter { it.first in gate.locked }.map { (app, w) -> Front(app, w.id, realSize(w, screen)) }
         val here = fronts.mapTo(HashSet()) { it.app }
         val away = onRecents || open.any { it.first == launcher }
         for (app in here) {
@@ -164,10 +178,10 @@ class LockService : AccessibilityService() {
             if (shut) {
                 // Back on screen, maybe with a new window surface.
                 if (goneAt.remove(app) != null) s.take(app)
-                fronts.filter { it.app == app && !s.has(it.window) }.forEach { seal(it, true) }
+                fronts.filter { it.app == app && !s.has(it.window, it.size) }.forEach { seal(it, true) }
             } else if (away) {
                 // Only when leaving. An app that is just opening must not flash "Locked".
-                if (app in alone) fronts.filter { it.app == app && !s.has(it.window) }.forEach { seal(it, false) }
+                if (app in alone) fronts.filter { it.app == app && !s.has(it.window, it.size) }.forEach { seal(it, false) }
             } else if (now >= leavingUntil) {
                 s.take(app)
                 sealed.remove(app)
