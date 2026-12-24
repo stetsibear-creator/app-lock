@@ -50,10 +50,15 @@ class Store(ctx: Context) {
         return if (saved == null && app == own) Rule.OWN else Rule.load(saved)
     }
 
-    fun setRule(app: String, rule: Rule) = p.edit().putString("rule:$app", rule.save()).putString("last", rule.save()).apply()
+    fun setRule(app: String, rule: Rule) = p.edit().putString("rule:$app", rule.save()).apply()
 
-    /** The rule saved last, offered for the next app. */
-    val lastRule get() = Rule.load(p.getString("last", null))
+    /** Drops everything chosen for [app], so turning its lock on starts from the same settings every time. */
+    fun forget(app: String) {
+        val e = p.edit()
+        for (key in listOf("rule", "relock", "sentence", "accuracy", "code")) e.remove("$key:$app")
+        for (key in p.all.keys) if (key.startsWith("opt:$app:")) e.remove(key)
+        e.apply()
+    }
 
     /** The one sentence older builds shared. Apps locked back then keep it until changed. */
     var sentence: String
@@ -69,7 +74,7 @@ class Store(ctx: Context) {
     fun setSentence(app: String, text: String, accuracy: Int) =
         p.edit().putString("sentence:$app", text).putInt("accuracy:$app", accuracy).apply()
 
-    /** The code saved last, offered for the next app. */
+    /** The code saved last. Apps locked before codes were per app still use it. */
     var code: String
         get() = p.getString("code", "")!!
         set(v) = p.edit().putString("code", v).apply()

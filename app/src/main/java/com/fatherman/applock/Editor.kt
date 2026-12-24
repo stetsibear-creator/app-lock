@@ -31,12 +31,18 @@ class Editor(private val act: Activity, private val app: String, private val nam
 
     private val store = Store(act)
     private val own = app == act.packageName
+    /** Turning a lock on, new or again: it always starts from the same settings. */
+    private val starting = !own && app !in store.apps
+
+    init {
+        if (starting) store.forget(app)
+    }
     private var every: Boolean
     private val boxes: MutableList<Box>
     private var relock = store.relock(app)
     private var sentence = store.sentence(app)
     private var percent = store.accuracy(app)
-    private var code = store.code(app)
+    private var code = if (starting) "" else store.code(app)
     private val changed = HashMap<String, String>()
 
     private var picking: Box? = null
@@ -52,7 +58,7 @@ class Editor(private val act: Activity, private val app: String, private val nam
     val view = ScrollView(act)
 
     init {
-        val start = if (app in store.apps || own) store.rule(app) else store.lastRule
+        val start = store.rule(app)
         every = start.all
         boxes = start.groups.map { Box(it.all, it.steps) }.toMutableList()
         view.setBackgroundColor(Look.BG)

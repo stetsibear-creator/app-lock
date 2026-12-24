@@ -47,7 +47,7 @@ data class Rule(val all: Boolean, val groups: List<Group>) {
         .map { g -> word(g.all) + ":" + g.steps.joinToString(",") { it.name } }).joinToString("/")
 
     companion object {
-        val DEFAULT = Rule(false, listOf(Group(false, listOf(Step.PIN, Step.THUMB, Step.PHONE))))
+        val DEFAULT = Rule(false, listOf(Group(false, listOf(Step.PIN, Step.THUMB))))
 
         val OWN = Rule(false, listOf(Group(false, listOf(Step.PIN, Step.THUMB))))
 
