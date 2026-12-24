@@ -258,7 +258,6 @@ class Editor(private val act: Activity, private val app: String, private val nam
             }
             Step.PHONE -> {
                 number(Num.PHONE_PAUSE)
-                note("Android draws the phone lock box itself and may show App Lock's name on it.")
                 if (!act.canDo(Step.PHONE)) note("This phone has no screen lock, so the App PIN is asked instead.")
             }
             Step.SENTENCE -> {
@@ -347,7 +346,7 @@ class Editor(private val act: Activity, private val app: String, private val nam
         if (icon && !own) {
             val image = ImageView(act)
             try {
-                image.setImageDrawable(act.packageManager.getApplicationIcon(app))
+                if (own) image.setImageResource(R.mipmap.ic_launcher) else image.setImageDrawable(act.packageManager.getApplicationIcon(app))
             } catch (_: Exception) {
             }
             row.addView(image, LinearLayout.LayoutParams(act.dp(40), act.dp(40)).also { it.marginStart = act.dp(4) })

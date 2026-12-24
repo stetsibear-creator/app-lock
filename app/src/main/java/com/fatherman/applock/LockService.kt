@@ -396,7 +396,10 @@ class LockService : AccessibilityService() {
 
     private val appNames by lazy {
         packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-            .mapTo(HashSet()) { it.activityInfo.applicationInfo.loadLabel(packageManager).toString().lowercase() }
+            .flatMapTo(HashSet()) {
+                // The name on the home screen can differ from the app's overall name.
+                listOf(it.activityInfo.applicationInfo.loadLabel(packageManager), it.loadLabel(packageManager)).map { n -> n.toString().lowercase() }
+            }
     }
 
     private fun screenArea() = getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds

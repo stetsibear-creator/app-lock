@@ -99,7 +99,8 @@ class LockActivity : Activity() {
         col.gravity = Gravity.CENTER
         col.setPadding(dp(24), dp(24), dp(24), dp(24))
         val icon = ImageView(this)
-        if (info != null) icon.setImageDrawable(packageManager.getApplicationIcon(info))
+        if (own) icon.setImageResource(R.mipmap.ic_launcher)
+        else if (info != null) icon.setImageDrawable(packageManager.getApplicationIcon(info))
         col.addView(icon, LinearLayout.LayoutParams(dp(72), dp(72)))
         col.add(words(if (own) "App Lock settings" else "${appName()} is locked", 22f, bold = true).also { it.gravity = Gravity.CENTER }, 14)
         col.build()
@@ -303,7 +304,7 @@ class LockActivity : Activity() {
         val c = CancellationSignal()
         cancel = c
         if (step == Step.THUMB) return listen(c)
-        // Android draws this box itself, and may put this app's name and icon on it.
+        // Android draws this box itself, with the plain name and icon from the manifest.
         BiometricPrompt.Builder(this)
             .setTitle("Unlock")
             .setSubtitle(if (app == packageName) "Settings" else appName())
