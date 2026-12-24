@@ -100,7 +100,7 @@ class LockService : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
-        if (Session.gate.locked.isEmpty()) return sealed.clear()
+        if (Session.gate.locked.isEmpty()) return
         if (e.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
             // Cards or home screen pages are moving: a box can't keep up, so take it away until they stop.
             if (e.packageName?.toString() in recentsOwners()) {
@@ -126,8 +126,8 @@ class LockService : AccessibilityService() {
 
     private var seals: Seals? = null
 
-    /** Apps whose picture on the recent apps screen says "Locked" itself, so no box is needed. */
-    private val sealed = HashSet<String>()
+    /** When the page was really in place inside an app. */
+    private val pageAt = HashMap<String, Long>()
 
     private class Front(val app: String, val window: Int, val size: Size)
 
@@ -163,7 +163,11 @@ class LockService : AccessibilityService() {
     private val worker by lazy { Executors.newSingleThreadExecutor() }
 
     private fun seal(f: Front, word: Boolean) {
-        seals?.put(f.app, f.window, f.size, word) { if (word) sealed.add(f.app) }
+        pageAt.remove(f.app)
+        seals?.put(f.app, f.window, f.size, word) {
+            pageAt[f.app] = Session.now()
+            if (cover != null) lookAgain(PAGE_MS)
+        }
     }
 
     /** He is leaving these while they are still unlocked: keep a picture, then put the dark page in. */
@@ -249,7 +253,6 @@ class LockService : AccessibilityService() {
     private fun sealing(open: List<Pair<String, AccessibilityWindowInfo>>, now: Long) {
         val s = seals ?: return
         val gate = Session.gate
-        sealed.retainAll(gate.locked)
         // Nothing listed: something lies over everything for a moment.
         if (open.isEmpty()) return
         val screen = screenArea()
@@ -275,7 +278,6 @@ class LockService : AccessibilityService() {
                 if (now >= leavingUntil && (back || app !in s.apps())) {
                     if (app in s.apps()) shotAt[app] = now
                     s.take(app)
-                    sealed.remove(app)
                     // Always have a fresh picture ready for when he leaves.
                     if (now - since > 400 && now - (shotAt[app] ?: 0) > 1500 && !gate.leaveLocks(app)) {
                         shotAt[app] = now
@@ -418,7 +420,7 @@ class LockService : AccessibilityService() {
                 if (said.any { it.equals(name, true) || it.startsWith("$name,", true) }) {
                     val (n, card) = cardAround(node, wide, tall) ?: continue
                     here[pkg] = card
-                    if (if (gate.blocked(pkg, now)) pkg !in sealed else pkg in pictures) hide.putIfAbsent(card, n to pkg)
+                    if (gate.blocked(pkg, now) || pkg in pictures) hide.putIfAbsent(card, n to pkg)
                 }
             }
         }
@@ -597,7 +599,8 @@ class LockService : AccessibilityService() {
         override fun run() {
             if (shades.isEmpty()) return
             val slid = anchors.any { (node, was) ->
-                if (!node.refresh()) return@any true
+                // Can't be read just now. The next full look decides.
+                if (!node.refresh()) return@any false
                 val at = Rect().also { node.getBoundsInScreen(it) }
                 abs(at.left - was.left) > 1 || abs(at.top - was.top) > 1 || abs(at.right - was.right) > 1 || abs(at.bottom - was.bottom) > 1
             }
@@ -623,9 +626,7 @@ class LockService : AccessibilityService() {
             lp.width = c.area.width()
             lp.height = c.area.height()
             val v = CoverView(this, c)
-            v.alpha = 0f
             wm.addView(v, lp)
-            v.animate().alpha(1f).setDuration(90)
             shades.add(v)
         }
     }
@@ -741,8 +742,10 @@ class LockService : AccessibilityService() {
             performGlobalAction(GLOBAL_ACTION_HOME)
             return uncover()
         }
-        // Seal it before the lock screen goes over it, since that is when Android takes its picture.
-        if (seals != null && now - coveredAt < 350 && open.none { it.first == app }) return lookAgain(50)
+        // Android takes the app's picture when the lock screen goes over it, so wait behind the
+        // cover until the page is really in the app and drawn.
+        val ready = seals == null || pageAt[app].let { it != null && now - it >= PAGE_MS }
+        if (!ready && now - coveredAt < 1000) return lookAgain(40)
         if (launchedFor != app || now - launchedAt > 1200) {
             launchedFor = app
             launchedAt = now
@@ -867,6 +870,7 @@ class LockService : AccessibilityService() {
 
     companion object {
         const val TAG = "AppLock"
+        private const val PAGE_MS = 60L
         private val LEAVE = setOf("home", "recents", "recent apps", "overview")
         var live: LockService? = null
             private set
