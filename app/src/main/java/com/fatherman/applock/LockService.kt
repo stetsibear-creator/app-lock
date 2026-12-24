@@ -255,9 +255,9 @@ class LockService : AccessibilityService() {
         val screen = screenArea()
         fronts = open.filter { it.first in gate.locked }.map { (app, w) -> Front(app, w.id, realSize(w, screen)) }
         val here = fronts.mapTo(HashSet()) { it.app }
+        val away = onRecents || open.any { it.first == launcher }
         // A window that can't be read yet may be the home screen, so don't take it for being back in the app.
-        val away = onRecents || open.any { it.first == launcher } ||
-            windows.any { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.root == null }
+        val unclear = !away && s.any() && windows.any { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.root == null }
         frontSince.keys.retainAll(if (away) emptySet() else here)
         for (app in here) {
             val shut = gate.blocked(app, now)
@@ -270,7 +270,9 @@ class LockService : AccessibilityService() {
                 if (app in alone) sealLeaving(fronts.filter { it.app == app && !s.has(it.window, it.size) })
             } else {
                 val since = frontSince.getOrPut(app) { now }
-                if (now >= leavingUntil && (now - since >= 150 || app !in s.apps())) {
+                // Never leave him looking at the dark page for long, whatever is unclear.
+                val back = now - since >= if (unclear) 700 else 150
+                if (now >= leavingUntil && (back || app !in s.apps())) {
                     if (app in s.apps()) shotAt[app] = now
                     s.take(app)
                     sealed.remove(app)
