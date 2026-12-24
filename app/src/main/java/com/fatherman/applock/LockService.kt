@@ -148,7 +148,7 @@ class LockService : AccessibilityService() {
         if (opened != null) seen.add(opened)
         if (cover != null && expecting) {
             if (coveredApp in seen) expecting = false
-            else if (now - coveredAt < 1500) return lookAgain()
+            else if (now - coveredAt < 3000) return lookAgain()
         }
         // While screens are changing, an app that was just covered may not be listed.
         if (cover != null && !expecting && (now - coveredAt < 1000 || seen.isEmpty() || seen == setOf(packageName))) {
@@ -261,6 +261,8 @@ class LockService : AccessibilityService() {
         try {
             getSystemService(WindowManager::class.java).addView(v, overlay())
             cover = v
+            // Drawing it can take a while on a busy phone; count from here.
+            coveredAt = Session.now()
             Log.i(TAG, "covered $app" + if (expecting) " on tap" else "")
         } catch (t: Throwable) {
             Log.w(TAG, "no cover", t)
