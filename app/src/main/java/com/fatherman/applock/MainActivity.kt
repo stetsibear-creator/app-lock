@@ -175,7 +175,7 @@ class MainActivity : Activity() {
         val missing = missing()
         if (missing.isNotEmpty()) top.add(banner(missing))
         top.add(words("App Lock", 28f, bold = true), if (missing.isEmpty()) 0 else 16)
-        top.add(words("Version " + packageManager.getPackageInfo(packageName, 0).longVersionCode, 14f, Look.DIM))
+        top.add(words("v " + packageManager.getPackageInfo(packageName, 0).versionName, 14f, Look.DIM))
         val ready = store.hasPin && serviceOn()
         val count = store.apps.size
         top.add(words(
