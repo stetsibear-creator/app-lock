@@ -46,7 +46,7 @@ object TestHooks {
     }
 }
 
-/** Whether this phone can do a way right now. */
+/** Whether this phone can do a way right now. [app] is where its settings are saved, see [wayKey]. */
 fun Context.canDo(step: Step, app: String = ""): Boolean = when (step) {
     Step.THUMB -> getSystemService(BiometricManager::class.java).canAuthenticate(BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
     Step.PHONE -> getSystemService(BiometricManager::class.java).canAuthenticate(DEVICE_CREDENTIAL) == BiometricManager.BIOMETRIC_SUCCESS

@@ -246,7 +246,7 @@ class MainActivity : Activity() {
         }
 
         // Ways he picked that the phone can't do right now.
-        val used = (store.apps + packageName).flatMap { app -> store.rule(app).steps.map { it to app } }
+        val used = (store.apps + packageName).flatMap { app -> store.rule(app).groups.flatMap { g -> g.steps.map { it to wayKey(app, g.id) } } }
         fun uses(step: Step) = used.any { it.first == step && !canDo(step, it.second) }
         if (used.any { it.first == Step.CODE } && !has(Manifest.permission.CAMERA)) list.add(Fix(
             "The camera is off, so your code can't be scanned",

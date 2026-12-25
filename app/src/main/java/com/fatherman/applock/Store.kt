@@ -2,6 +2,9 @@ package com.fatherman.applock
 
 import android.content.Context
 import android.os.SystemClock
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 /** What is saved on the phone. */
 class Store(ctx: Context) {
@@ -56,17 +59,57 @@ class Store(ctx: Context) {
 
     /** What it takes to open [app]. App Lock's own screen uses its package name. */
     fun rule(app: String): Rule {
-        val saved = p.getString("rule:$app", null)
+        var saved = p.getString("rule:$app", null)
+        // Older builds shared one sentence between all groups. Give each group its own copy, once.
+        if (saved != null && '~' !in saved) {
+            val old = Rule.load(saved)
+            val split = old.copy(groups = old.groups.mapIndexed { i, g -> g.copy(id = i) })
+            for (g in split.groups) if (g.id > 0) copyWays(app, wayKey(app, g.id))
+            setRule(app, split)
+            saved = split.save()
+        }
         return if (saved == null && app == own) Rule.OWN else Rule.load(saved)
     }
 
     fun setRule(app: String, rule: Rule) = p.edit().putString("rule:$app", rule.save()).apply()
 
+    private fun copyWays(from: String, to: String) {
+        val e = p.edit()
+        e.putString("sentence:$to", sentence(from)).putInt("accuracy:$to", accuracy(from))
+        if (code(from).isNotEmpty()) e.putString("code:$to", code(from))
+        for ((key, v) in p.all) if (key.startsWith("opt:$from:") && v is String) e.putString("opt:$to:" + key.substringAfterLast(':'), v)
+        e.apply()
+    }
+
+    /** Drops the settings of a group that was removed. */
+    fun forgetWays(key: String) {
+        val e = p.edit()
+        for (k in listOf("sentence", "accuracy", "code")) e.remove("$k:$key")
+        for (k in p.all.keys) if (k.startsWith("opt:$key:")) e.remove(k)
+        e.apply()
+    }
+
+    /** When the used time of [app] starts over, in minutes after midnight. */
+    fun reset(app: String) = p.getInt("reset:$app", 4 * 60)
+
+    fun setReset(app: String, minutes: Int) = p.edit().putInt("reset:$app", minutes).apply()
+
+    /** The day that counts now for [app]. It begins at its reset time, not at midnight. */
+    fun day(app: String): Long = LocalDateTime.now().minusMinutes(reset(app).toLong()).toLocalDate().toEpochDay()
+
+    fun dayEnds(app: String): Long = LocalDate.ofEpochDay(day(app) + 1).atStartOfDay().plusMinutes(reset(app).toLong())
+        .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    fun used(app: String) = Used(p.getLong("usedDay:$app", -1), p.getLong("used:$app", 0))
+
+    fun setUsed(app: String, u: Used) = p.edit().putLong("usedDay:$app", u.day).putLong("used:$app", u.ms).apply()
+
     /** Drops everything chosen for [app], so turning its lock on starts from the same settings every time. */
     fun forget(app: String) {
         val e = p.edit()
-        for (key in listOf("rule", "relock", "sentence", "accuracy", "code", "notes", "widgets")) e.remove("$key:$app")
-        for (key in p.all.keys) if (key.startsWith("opt:$app:")) e.remove(key)
+        for (key in listOf("rule", "relock", "sentence", "accuracy", "code", "notes", "widgets", "reset")) e.remove("$key:$app")
+        // The used time stays, so switching a lock off and on does not start it over.
+        for (key in p.all.keys) if (key.startsWith("opt:$app:") || ":$app#" in key) e.remove(key)
         e.apply()
     }
 
@@ -96,6 +139,12 @@ class Store(ctx: Context) {
     fun pinIs(pin: String) = PinHash.matches(pin, p.getString("pin", "")!!)
 }
 
+/** Under what name the way settings of one group are saved. The first group uses the app's own name. */
+fun wayKey(app: String, group: Int) = if (group == 0) app else "$app#$group"
+
+/** How long an app was used on one day. */
+data class Used(val day: Long, val ms: Long)
+
 /** What is remembered only while the app is running. A restart locks everything. */
 object Session {
     val gate = Gate()
@@ -106,11 +155,67 @@ object Session {
     var wrong = 0
     var waitUntil = 0L
 
+    /** Apps with a group that comes on after some use, and those moments in milliseconds. */
+    var limits: Map<String, List<Long>> = emptyMap()
+        private set
+    private val used = HashMap<String, Used>()
+    private val unsaved = HashMap<String, Long>()
+    private var dayEnds = Long.MAX_VALUE
+
     fun load(ctx: Context) {
         val s = Store(ctx)
         // Without a PIN there would be no way back in, so nothing locks yet.
-        gate.locked = if (s.hasPin) s.apps else emptySet()
-        gate.rules = s.apps.associateWith { s.relock(it) }
+        val apps = if (s.hasPin) s.apps else emptySet()
+        val rules = apps.associateWith { s.rule(it) }
+        limits = rules.mapValues { (_, r) -> r.groups.filter { it.after > 0 }.map { it.after * 60_000L } }.filterValues { it.isNotEmpty() }
+        dayEnds = limits.keys.minOfOrNull { s.dayEnds(it) } ?: Long.MAX_VALUE
+        // An app whose groups all wait for a limit is not locked until then.
+        gate.locked = rules.filter { (app, r) -> app !in limits || r.active(usedMs(s, app)).groups.isNotEmpty() }.keys
+        gate.rules = apps.associateWith { s.relock(it) }
+    }
+
+    /** How long [app] was used since its last reset. */
+    fun usedMs(s: Store, app: String): Long {
+        val u = used.getOrPut(app) { s.used(app) }
+        if (u.day >= s.day(app)) return u.ms
+        used[app] = Used(s.day(app), 0)
+        unsaved.remove(app)
+        s.setUsed(app, used.getValue(app))
+        return 0
+    }
+
+    /** The used time starts over on its own when the reset time comes. */
+    fun newDay(ctx: Context) {
+        if (System.currentTimeMillis() >= dayEnds) load(ctx)
+    }
+
+    /** Adds time spent in [app]. True if that switched on another group, which locks it now. */
+    fun spend(ctx: Context, app: String, ms: Long): Boolean {
+        val s = Store(ctx)
+        val before = usedMs(s, app)
+        val after = before + ms
+        used[app] = Used(s.day(app), after)
+        unsaved[app] = (unsaved[app] ?: 0) + ms
+        val passed = limits[app].orEmpty().any { before < it && after >= it }
+        if (passed || unsaved.getValue(app) >= 10_000) saveUsed(s)
+        if (passed) {
+            gate.lock(app)
+            load(ctx)
+        }
+        return passed
+    }
+
+    fun saveUsed(s: Store) {
+        for (app in unsaved.keys) used[app]?.let { s.setUsed(app, it) }
+        unsaved.clear()
+    }
+
+    /** A new reset time. What was used so far today still counts. */
+    fun setReset(s: Store, app: String, minutes: Int) {
+        val ms = usedMs(s, app)
+        s.setReset(app, minutes)
+        used[app] = Used(s.day(app), ms)
+        s.setUsed(app, used.getValue(app))
     }
 
     fun now() = SystemClock.elapsedRealtime()

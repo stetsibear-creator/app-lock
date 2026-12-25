@@ -13,6 +13,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -62,6 +63,7 @@ class LockService : AccessibilityService() {
         override fun onReceive(ctx: Context, i: Intent) {
             if (i.action == Intent.ACTION_SCREEN_OFF) {
                 Session.gate.screenOff(Session.now())
+                stopCounting()
                 lockNotes()
                 Session.settingsOpenUntil = 0
                 unlocked()
@@ -88,6 +90,7 @@ class LockService : AccessibilityService() {
     override fun onUnbind(intent: Intent?): Boolean {
         live = null
         main.removeCallbacksAndMessages(null)
+        stopCounting()
         shade(emptyList())
         unlocked()
         seals?.takeAll()
@@ -106,7 +109,8 @@ class LockService : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
-        if (Session.gate.locked.isEmpty()) return
+        Session.newDay(this)
+        if (Session.gate.locked.isEmpty() && Session.limits.isEmpty()) return
         if (e.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
             // Cards or home screen pages are moving: a box can't keep up, so take it away until they stop.
             if (e.packageName?.toString() in recentsOwners()) {
@@ -845,6 +849,89 @@ class LockService : AccessibilityService() {
         notLocked = open
     }
 
+    /** Apps whose time is being counted, and when each was last on screen. */
+    private val lastSeen = HashMap<String, Long>()
+    private val warned = HashSet<String>()
+    private var warning: View? = null
+
+    /**
+     * Adds up how long apps with a limit are used: on screen, unlocked, phone awake.
+     * True if one of them just passed a limit.
+     */
+    private fun count(onScreen: Set<String>, now: Long): Boolean {
+        Session.newDay(this)
+        var passed = false
+        // A blink of the screen may hide an app for an instant; that still counts.
+        lastSeen.values.removeAll { now - it > 3000 }
+        for (app in Session.limits.keys) {
+            if (app !in onScreen || Session.gate.blocked(app, now) || LockActivity.shownFor != null) continue
+            val before = lastSeen.put(app, now) ?: continue
+            if (Session.spend(this, app, now - before)) {
+                lastSeen.remove(app)
+                passed = true
+            } else warn(app)
+        }
+        if (lastSeen.isEmpty()) Session.saveUsed(Store(this))
+        return passed
+    }
+
+    private fun stopCounting() {
+        lastSeen.clear()
+        Session.saveUsed(Store(this))
+        hideWarning()
+    }
+
+    /** One minute before an app locks in the middle of use. */
+    private fun warn(app: String) {
+        val used = Session.usedMs(store, app)
+        val left = (Session.limits[app].orEmpty().filter { it > used }.minOrNull() ?: return) - used
+        if (left > 60_000) {
+            warned.remove(app)
+            return
+        }
+        if (left < 5_000 || !warned.add(app)) return
+        val name = try {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(app, 0)).toString()
+        } catch (_: PackageManager.NameNotFoundException) {
+            return
+        }
+        hideWarning()
+        val t = TextView(this)
+        t.text = "$name locks in " + if (left > 55_000) "1 minute" else "${left / 1000} seconds"
+        t.setTextColor(Look.TEXT)
+        t.textSize = 16f
+        t.gravity = Gravity.CENTER
+        t.setPadding(dp(20f).toInt(), dp(12f).toInt(), dp(20f).toInt(), dp(12f).toInt())
+        t.background = GradientDrawable().apply {
+            setColor(Look.SURFACE)
+            cornerRadius = dp(24f)
+            setStroke(dp(1f).toInt(), Look.EDGE)
+        }
+        val lp = overlay()
+        lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        lp.format = PixelFormat.TRANSLUCENT
+        lp.width = WindowManager.LayoutParams.WRAP_CONTENT
+        lp.height = WindowManager.LayoutParams.WRAP_CONTENT
+        lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        lp.y = dp(64f).toInt()
+        try {
+            getSystemService(WindowManager::class.java).addView(t, lp)
+            warning = t
+            main.postDelayed({ if (warning === t) hideWarning() }, 5000)
+        } catch (e: Throwable) {
+            Log.w(TAG, "no warning", e)
+        }
+    }
+
+    private fun hideWarning() {
+        val v = warning ?: return
+        warning = null
+        try {
+            getSystemService(WindowManager::class.java).removeViewImmediate(v)
+        } catch (_: Throwable) {
+        }
+    }
+
     fun check(opened: String? = null) {
         lockNotes()
         val gate = Session.gate
@@ -852,6 +939,7 @@ class LockService : AccessibilityService() {
         if (!getSystemService(PowerManager::class.java).isInteractive ||
             getSystemService(KeyguardManager::class.java).isKeyguardLocked
         ) {
+            stopCounting()
             patch(emptyList())
             onRecents = false
             moving()
@@ -860,6 +948,11 @@ class LockService : AccessibilityService() {
 
         val now = Session.now()
         val open = appWindows()
+        if (count(open.mapTo(HashSet()) { it.first }, now)) {
+            // A limit was passed: whatever showed of the app until now has to go.
+            lockNotes()
+            NoteService.live?.sweep()
+        }
         val seen = open.mapTo(HashSet()) { it.first }
         if (opened != null) seen.add(opened)
         if (cover != null && expecting) {
@@ -892,6 +985,7 @@ class LockService : AccessibilityService() {
             else if (seals?.any() == true) lookAgain(100)
             else if (shades.isNotEmpty()) lookAgain(250)
             else if (gate.watching(now)) lookAgain(500)
+            else if (lastSeen.isNotEmpty()) lookAgain(1000)
             else if (gate.open(now).isNotEmpty()) lookAgain(2000)
             return
         }
@@ -916,7 +1010,7 @@ class LockService : AccessibilityService() {
     }
 
     private val again = Runnable {
-        if (cover != null || patches.isNotEmpty() || seals?.any() == true || shades.isNotEmpty() || wanted.isNotEmpty() || onRecents || LockActivity.shownFor != null || notLocked.isNotEmpty() || Session.gate.open(Session.now()).isNotEmpty()) check()
+        if (cover != null || patches.isNotEmpty() || seals?.any() == true || shades.isNotEmpty() || wanted.isNotEmpty() || onRecents || LockActivity.shownFor != null || notLocked.isNotEmpty() || lastSeen.isNotEmpty() || Session.gate.open(Session.now()).isNotEmpty()) check()
     }
 
     private fun lookAgain(after: Long = 250) {

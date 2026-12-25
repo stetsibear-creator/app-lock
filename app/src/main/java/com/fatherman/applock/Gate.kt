@@ -40,6 +40,11 @@ class Gate(var locked: Set<String> = emptySet(), var relockMs: Long = 0) {
     /** The next moment a timed pass runs out. */
     fun nextEnd(now: Long): Long? = passes.values.map { it.until }.filter { it != Long.MAX_VALUE && it > now }.minOrNull()
 
+    /** Locks this one now, even while it is in use. */
+    fun lock(pkg: String) {
+        passes.remove(pkg)
+    }
+
     fun lockAll() = passes.clear()
 
     /** Apps that are still unlocked. */

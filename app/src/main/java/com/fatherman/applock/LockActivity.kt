@@ -30,7 +30,8 @@ class LockActivity : Activity() {
     private var pad: PinPad? = null
     private var message: TextView? = null
     private var rule = Rule.DEFAULT
-    private val finished = HashSet<Step>()
+    private val finished = HashSet<Need>()
+    private var doing: Need? = null
     private var minutes: Int? = null
     private var current: Step? = null
     private var challenge: Challenge? = null
@@ -57,7 +58,9 @@ class LockActivity : Activity() {
 
     private fun open(i: Intent) {
         app = i.getStringExtra(APP) ?: ""
-        rule = Store(this).rule(app).usable { canDo(it, app) }
+        val store = Store(this)
+        rule = store.rule(app).let { if (app == packageName) it else it.active(Session.usedMs(store, app)) }
+            .usable { step, group -> canDo(step, wayKey(app, group)) }
         start()
     }
 
@@ -68,15 +71,20 @@ class LockActivity : Activity() {
         minutes = null
         touches = 0
         pauseDone = false
-        val only = rule.steps.singleOrNull()
+        val only = rule.needs.singleOrNull()
         when {
             // A thumbprint, if it is one of the ways, always comes first and listens by itself.
             Step.THUMB in rule.steps -> showThumb()
             quick() && Step.PIN in rule.steps -> showPin()
-            only != null && only != Step.PHONE -> go(only)
+            only != null && only.step != Step.PHONE -> go(only)
             else -> showList()
         }
     }
+
+    private fun did(step: Step) = Need(step, 0) in finished
+
+    /** Where the settings of a way are saved. */
+    private fun key(need: Need) = wayKey(app, rule.home(need))
 
     /** Any one of PIN, thumbprint or phone lock: no list needed. */
     private fun quick() = rule.groups.size == 1 && (!rule.groups[0].all || rule.groups[0].steps.size == 1) &&
@@ -139,7 +147,7 @@ class LockActivity : Activity() {
             if (quick()) for (s in rule.steps.filter { it != Step.PIN && it != Step.THUMB }) {
                 button(label(s), true, top) { ask(s) }
                 top = 12
-            } else if (rule.steps.size > 1) {
+            } else if (rule.needs.size > 1) {
                 button("Back to the list", false, top) { showList() }
                 top = 12
             }
@@ -159,7 +167,7 @@ class LockActivity : Activity() {
             button("Try thumbprint again", false, 26) { ask(Step.THUMB) }
             if (quick()) for (s in rule.steps.filter { it != Step.THUMB }) {
                 button(label(s), false, 12) { ask(s) }
-            } else if (rule.steps.size > 1) {
+            } else if (rule.needs.size > 1) {
                 button("Other ways", false, 12) { showList() }
             }
             button("Don't open it", false, 12) { leave() }
@@ -170,16 +178,19 @@ class LockActivity : Activity() {
         current = null
         page {
             val groups = rule.groups
-            if (groups.size > 1) add(words(if (rule.all) "Finish every box." else "Finish any one box.", 16f, Look.DIM).also { it.gravity = Gravity.CENTER }, 8)
+            val always = groups.count { it.after == 0 }
+            if (groups.size > 1) add(words(if (rule.all || always < 2) "Finish every box." else "Finish any one box.", 16f, Look.DIM).also { it.gravity = Gravity.CENTER }, 8)
             for (g in groups) {
                 add(panel {
+                    // Groups that came on after some use are needed whatever the choice above is.
+                    if (g.after > 0 && !rule.all && always > 1) add(words("Also needed", 15f, Look.TEXT, bold = true))
                     if (g.steps.size > 1) add(words(if (g.all) "Do all of these" else "Do any one of these", 15f, Look.DIM))
-                    for (s in g.steps) {
-                        val did = s in finished
-                        val b = pill(if (did) "\u2713 ${s.title}" else label(s), !did) { go(s) }
+                    for (n in g.needs) {
+                        val did = n in finished
+                        val b = pill(if (did) "\u2713 ${n.step.title}" else label(n.step), !did) { go(n) }
                         b.isEnabled = !did
                         b.alpha = if (did) 0.55f else 1f
-                        TestHooks.mark(b, label(s))
+                        TestHooks.mark(b, label(n.step))
                         add(b, 8)
                     }
                 }, 14)
@@ -188,7 +199,8 @@ class LockActivity : Activity() {
         }
     }
 
-    private fun go(step: Step) {
+    private fun go(need: Need) {
+        val step = need.step
         when (step) {
             Step.PIN -> showPin()
             Step.THUMB -> {
@@ -198,27 +210,30 @@ class LockActivity : Activity() {
             Step.PHONE -> ask(step)
             else -> {
                 current = step
+                doing = need
                 // Posted, so a screen is never taken down from inside its own text or touch handling.
-                val c = challenge(this, step, app) { m -> window.decorView.post { if (current == step) complete(step, m) } }
+                val c = challenge(this, step, key(need)) { m -> window.decorView.post { if (current == step && doing == need) complete(need, m) } }
                 page {
                     add(c.view, 16)
-                    if (rule.steps.size > 1) button("Back to the list", false, 22) { showList() }
-                    button("Don't open it", false, if (rule.steps.size > 1) 12 else 22) { leave() }
+                    if (rule.needs.size > 1) button("Back to the list", false, 22) { showList() }
+                    button("Don't open it", false, if (rule.needs.size > 1) 12 else 22) { leave() }
                 }
                 challenge = c
             }
         }
     }
 
-    private fun complete(step: Step, picked: Int? = null) {
+    private fun complete(step: Step) = complete(Need(step, 0))
+
+    private fun complete(need: Need, picked: Int? = null) {
         if (isFinishing || isDestroyed) return
-        finished.add(step)
-        if (picked != null) minutes = picked
+        finished.add(need)
+        if (picked != null) minutes = minOf(picked, minutes ?: picked)
         closeChallenge()
         if (rule.met(finished)) return unlock()
         val next = rule.next(finished)
         // The phone's own lock box opens over the list, so there is something behind it.
-        if (next == null || next == Step.PHONE) showList()
+        if (next == null || next.step == Step.PHONE) showList()
         if (next != null) go(next)
     }
 
@@ -250,7 +265,7 @@ class LockActivity : Activity() {
 
     /** Starts listening for a thumb by itself. The phone lock box only comes when asked for. */
     private fun autoAsk() {
-        if (!asked && current == Step.THUMB && Step.THUMB !in finished) ask(Step.THUMB)
+        if (!asked && current == Step.THUMB && !did(Step.THUMB)) ask(Step.THUMB)
     }
 
     override fun onStop() {
@@ -289,7 +304,7 @@ class LockActivity : Activity() {
                 }
             }
             m.postDelayed(tick, 1000)
-            if (rule.steps.size > 1) button("Back", false, 22) { if (quick()) start() else showList() }
+            if (rule.needs.size > 1) button("Back", false, 22) { if (quick()) start() else showList() }
             button("Don't open it", false, 12) { leave() }
         }
     }
@@ -297,7 +312,7 @@ class LockActivity : Activity() {
     private fun ask(step: Step) {
         asked = true
         if (step == Step.PHONE && !pauseDone) {
-            val pause = Store(this).num(app, Num.PHONE_PAUSE)
+            val pause = Store(this).num(key(Need(Step.PHONE, 0)), Num.PHONE_PAUSE)
             if (pause > 0) return showPause(pause)
         }
         stopAsking()
@@ -328,7 +343,7 @@ class LockActivity : Activity() {
         reader.authenticate(null, c, 0, object : FingerprintManager.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(r: FingerprintManager.AuthenticationResult) {
                 if (cancel !== c) return
-                val need = Store(this@LockActivity).num(app, Num.THUMB_TOUCHES)
+                val need = Store(this@LockActivity).num(key(Need(Step.THUMB, 0)), Num.THUMB_TOUCHES)
                 if (++touches >= need) {
                     cancel = null
                     complete(Step.THUMB)
@@ -373,8 +388,8 @@ class LockActivity : Activity() {
             return
         }
         Session.wrong++
-        if (Session.wrong % Store(this).num(app, Num.PIN_TRIES) == 0) {
-            Session.waitUntil = Session.now() + Store(this).num(app, Num.PIN_WAIT) * 1000L
+        if (Session.wrong % Store(this).num(key(Need(Step.PIN, 0)), Num.PIN_TRIES) == 0) {
+            Session.waitUntil = Session.now() + Store(this).num(key(Need(Step.PIN, 0)), Num.PIN_WAIT) * 1000L
             showWait()
         } else say("Wrong PIN. Try again.", Look.BAD)
     }
@@ -417,7 +432,7 @@ class LockActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (current != null && rule.steps.size > 1 && !quick()) showList() else leave()
+        if (current != null && rule.needs.size > 1 && !quick()) showList() else leave()
     }
 
     override fun onKeyDown(code: Int, e: KeyEvent) =
@@ -425,7 +440,7 @@ class LockActivity : Activity() {
 
     /** Asks for the thumbprint or phone lock again. */
     fun askAgain() {
-        rule.steps.firstOrNull { (it == Step.THUMB || it == Step.PHONE) && it !in finished }?.let { ask(it) }
+        rule.steps.firstOrNull { (it == Step.THUMB || it == Step.PHONE) && !did(it) }?.let { ask(it) }
     }
 
     companion object {
