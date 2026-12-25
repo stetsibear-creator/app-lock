@@ -200,7 +200,7 @@ object Session {
     var wrong = 0
     var waitUntil = 0L
 
-    /** Apps with a group that comes on after some use, and those moments in milliseconds. */
+    /** Every app on the list, with the moments in milliseconds at which another step comes in. Often none. */
     var limits: Map<String, List<Long>> = emptyMap()
         private set
     private val used = HashMap<String, Used>()
@@ -212,10 +212,10 @@ object Session {
         // Without a PIN there would be no way back in, so nothing locks yet.
         val apps = if (s.hasPin) s.apps else emptySet()
         val rules = apps.associateWith { s.rule(it) }
-        limits = rules.mapValues { (_, r) -> r.groups.filter { it.after > 0 }.map { it.after * 60_000L } }.filterValues { it.isNotEmpty() }
+        limits = rules.mapValues { (_, r) -> r.groups.filter { it.after > 0 }.map { it.after * 60_000L } }
         dayEnds = limits.keys.minOfOrNull { s.dayEnds(it) } ?: Long.MAX_VALUE
         // An app whose groups all wait for a limit is not locked until then.
-        gate.locked = rules.filter { (app, r) -> app !in limits || r.active(usedMs(s, app)).groups.isNotEmpty() }.keys
+        gate.locked = rules.filter { (app, r) -> r.active(usedMs(s, app)).groups.isNotEmpty() }.keys
         gate.rules = apps.associateWith { s.relock(it) }
     }
 

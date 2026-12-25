@@ -124,14 +124,19 @@ fun challenge(ctx: Context, step: Step, app: String, done: (minutes: Int?) -> Un
             col.add(say("Type this:"))
             val shown = say(wanted, 20f, Look.TEXT)
             col.add(shown, 12)
-            // What he has passed turns grey; the letter to type now is a white block.
-            fun follow(at: Int) {
+            // What he has passed turns grey, or red where he typed something else; the letter to type now is a white block.
+            fun follow(typed: String) {
                 val t = SpannableString(wanted)
-                val n = minOf(at, wanted.length)
+                val n = minOf(typed.length, wanted.length)
+                val goal = plainText(wanted)
                 fun mark(span: Any, from: Int, to: Int) = t.setSpan(span, from, to, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 if (n > 0) {
                     mark(BackgroundColorSpan(Look.RAISED), 0, n)
                     mark(ForegroundColorSpan(Look.DIM), 0, n)
+                }
+                for (i in 0 until minOf(n, goal.length)) if (!typed[i].equals(goal[i], ignoreCase = !caps)) {
+                    mark(BackgroundColorSpan(Look.OFF), i, i + 1)
+                    mark(ForegroundColorSpan(Look.TEXT), i, i + 1)
                 }
                 if (n < wanted.length) {
                     mark(BackgroundColorSpan(Look.ACCENT), n, n + 1)
@@ -139,7 +144,7 @@ fun challenge(ctx: Context, step: Step, app: String, done: (minutes: Int?) -> Un
                 }
                 shown.text = t
             }
-            follow(0)
+            follow("")
             val note = say("Need $need% right. " + if (caps) "Capital letters and punctuation count." else "Punctuation counts.", 14f)
             val unlock = button("Unlock", true) { done(null) }
             fun allow(yes: Boolean) {
@@ -148,7 +153,7 @@ fun challenge(ctx: Context, step: Step, app: String, done: (minutes: Int?) -> Un
             }
             allow(false)
             val box = typingBox(ctx) {
-                follow(plainText(it).length)
+                follow(plainText(it))
                 val right = accuracy(it, wanted, caps)
                 note.text = "Right so far: $right%. Need $need%."
                 allow(right >= need)

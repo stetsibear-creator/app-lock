@@ -111,6 +111,10 @@ class LockActivity : Activity() {
         else if (info != null) icon.setImageDrawable(packageManager.getApplicationIcon(info))
         col.addView(icon, LinearLayout.LayoutParams(dp(72), dp(72)))
         col.add(words(if (own) "App Lock settings" else "${appName()} is locked", 22f, bold = true).also { it.gravity = Gravity.CENTER }, 14)
+        if (!own) {
+            val used = (Session.usedMs(Store(this), app) / 60_000L).toInt()
+            col.add(words("Used today: ${spent(used)}", 16f).also { it.gravity = Gravity.CENTER }, 6)
+        }
         // Which step this is, when there is more than one.
         val at = rule.groups.indexOfFirst { !it.met(finished) }
         if (rule.groups.size > 1 && at >= 0 && current != null) {

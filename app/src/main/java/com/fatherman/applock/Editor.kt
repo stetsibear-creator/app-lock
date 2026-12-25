@@ -154,7 +154,7 @@ class Editor(private val act: Activity, private val app: String, private val nam
             openPage(pick = b)
         }
 
-        if (boxes.any { it.after > 0 }) {
+        if (!own) {
             section("Daily use")
             card {
                 row("Used today", null, act.words(spent((Session.usedMs(store, app) / 60_000L).toInt()), 17f, bold = true))
