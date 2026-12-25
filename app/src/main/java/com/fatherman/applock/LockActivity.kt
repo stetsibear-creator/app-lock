@@ -87,7 +87,7 @@ class LockActivity : Activity() {
     private fun key(need: Need) = wayKey(app, rule.home(need))
 
     /** Any one of PIN, thumbprint or phone lock: no list needed. */
-    private fun quick() = rule.groups.size == 1 && (!rule.groups[0].all || rule.groups[0].steps.size == 1) &&
+    private fun quick() = rule.groups.size == 1 &&
         rule.steps.all { it == Step.PIN || it == Step.THUMB || it == Step.PHONE }
 
     /** The top of every screen here: the app and what is being asked. */
@@ -111,6 +111,11 @@ class LockActivity : Activity() {
         else if (info != null) icon.setImageDrawable(packageManager.getApplicationIcon(info))
         col.addView(icon, LinearLayout.LayoutParams(dp(72), dp(72)))
         col.add(words(if (own) "App Lock settings" else "${appName()} is locked", 22f, bold = true).also { it.gravity = Gravity.CENTER }, 14)
+        // Which step this is, when there is more than one.
+        val at = rule.groups.indexOfFirst { !it.met(finished) }
+        if (rule.groups.size > 1 && at >= 0 && current != null) {
+            col.add(words("Step ${(rule.groups.indexOfFirst { g -> !g.met(finished) && current in g.steps }.takeIf { it >= 0 } ?: at) + 1} of ${rule.groups.size}", 15f, Look.DIM).also { it.gravity = Gravity.CENTER }, 4)
+        }
         col.build()
 
         val scroll = ScrollView(this)
@@ -148,7 +153,7 @@ class LockActivity : Activity() {
                 button(label(s), true, top) { ask(s) }
                 top = 12
             } else if (rule.needs.size > 1) {
-                button("Back to the list", false, top) { showList() }
+                button("See all steps", false, top) { showList() }
                 top = 12
             }
             button("Don't open it", false, top) { leave() }
@@ -168,7 +173,7 @@ class LockActivity : Activity() {
             if (quick()) for (s in rule.steps.filter { it != Step.THUMB }) {
                 button(label(s), false, 12) { ask(s) }
             } else if (rule.needs.size > 1) {
-                button("Other ways", false, 12) { showList() }
+                button("Other options", false, 12) { showList() }
             }
             button("Don't open it", false, 12) { leave() }
         }
@@ -178,18 +183,18 @@ class LockActivity : Activity() {
         current = null
         page {
             val groups = rule.groups
-            val always = groups.count { it.after == 0 }
-            if (groups.size > 1) add(words(if (rule.all || always < 2) "Finish every box." else "Finish any one box.", 16f, Look.DIM).also { it.gravity = Gravity.CENTER }, 8)
-            for (g in groups) {
+            groups.forEachIndexed { i, g ->
                 add(panel {
-                    // Groups that came on after some use are needed whatever the choice above is.
-                    if (g.after > 0 && !rule.all && always > 1) add(words("Also needed", 15f, Look.TEXT, bold = true))
-                    if (g.steps.size > 1) add(words(if (g.all) "Do all of these" else "Do any one of these", 15f, Look.DIM))
+                    val any = if (g.steps.size > 1) "Any one of these" else null
+                    val which = if (groups.size > 1) "Step ${i + 1}" else null
+                    val head = listOfNotNull(which, any).joinToString(": ")
+                    if (head.isNotEmpty()) add(words(head, 15f, Look.DIM))
+                    val over = g.met(finished)
                     for (n in g.needs) {
                         val did = n in finished
-                        val b = pill(if (did) "\u2713 ${n.step.title}" else label(n.step), !did) { go(n) }
-                        b.isEnabled = !did
-                        b.alpha = if (did) 0.55f else 1f
+                        val b = pill(if (did) "\u2713 ${n.step.title}" else label(n.step), !over) { go(n) }
+                        b.isEnabled = !over
+                        b.alpha = if (over) 0.55f else 1f
                         TestHooks.mark(b, label(n.step))
                         add(b, 8)
                     }
@@ -215,7 +220,7 @@ class LockActivity : Activity() {
                 val c = challenge(this, step, key(need)) { m -> window.decorView.post { if (current == step && doing == need) complete(need, m) } }
                 page {
                     add(c.view, 16)
-                    if (rule.needs.size > 1) button("Back to the list", false, 22) { showList() }
+                    if (rule.needs.size > 1) button("See all steps", false, 22) { showList() }
                     button("Don't open it", false, if (rule.needs.size > 1) 12 else 22) { leave() }
                 }
                 challenge = c

@@ -393,7 +393,7 @@ class MainActivity : Activity() {
             val text = row.getChildAt(2) as LinearLayout
             (text.getChildAt(0) as TextView).text = e.name
             val how = text.getChildAt(1) as TextView
-            how.text = if (locked) store.rule(e.pkg).words() else ""
+            how.text = if (locked) store.words(e.pkg) else ""
             how.visibility = if (locked) View.VISIBLE else View.GONE
             val star = row.getChildAt(0) as TextView
             val up = e.pkg in store.pinned

@@ -28,15 +28,17 @@ import java.util.Calendar
 
 /**
  * The settings for one app (or App Lock itself). Laid out like the phone's own settings: a main page,
- * a page to pick ways, and a page per way. Nothing is saved until the green button.
+ * a page to pick options, and a page per option. Nothing is saved until the green button.
  */
 class Editor(private val act: Activity, private val app: String, private val name: String, private val done: () -> Unit) {
-    /** One group, with its own settings for each way in it. */
-    private class Box(var all: Boolean, var steps: List<Step>, val id: Int, var after: Int, val key: String) {
+    /** One step, with its own settings for each option in it. */
+    private class Box(var steps: List<Step>, val id: Int, var after: Int, val key: String) {
         var sentence = ""
         var percent = 100
         var code = ""
         val changed = HashMap<String, String>()
+        /** Its "When it's needed" part is open. */
+        var timing = false
         /** Added just now, so nothing is saved for it yet. */
         var isNew = false
     }
@@ -49,7 +51,6 @@ class Editor(private val act: Activity, private val app: String, private val nam
     init {
         if (starting) store.forget(app)
     }
-    private var every: Boolean
     private val boxes: MutableList<Box>
     private var relock = store.relock(app)
     private var notes = store.hidesNotes(app)
@@ -72,10 +73,9 @@ class Editor(private val act: Activity, private val app: String, private val nam
 
     init {
         val start = store.rule(app)
-        every = start.all
         boxes = start.groups.map { g ->
             val key = wayKey(app, g.id)
-            Box(g.all, g.steps, g.id, g.after, key).also {
+            Box(g.steps, g.id, g.after, key).also {
                 it.sentence = store.sentence(key)
                 it.percent = store.accuracy(key)
                 it.code = if (starting) "" else store.code(key)
@@ -87,7 +87,7 @@ class Editor(private val act: Activity, private val app: String, private val nam
         render()
     }
 
-    private fun rule() = Rule(every, boxes.map { Group(it.all, it.steps, it.id, it.after) }.filter { it.steps.isNotEmpty() })
+    private fun rule() = Rule(boxes.map { Group(it.steps, it.id, it.after) }.filter { it.steps.isNotEmpty() })
 
     private fun Box.option(id: String) = changed[id] ?: if (isNew) null else store.option(key, id)
     private fun Box.num(n: Num) = n.read(option(n.name))
@@ -138,65 +138,36 @@ class Editor(private val act: Activity, private val app: String, private val nam
     // ---- The pages ----
 
     private fun LinearLayout.mainPage() {
-        header(if (own) "App Lock" else name, if (rule().groups.isEmpty()) "Nothing picked yet" else "Opens with: ${rule().words()}", icon = true) { done() }
+        header(if (own) "App Lock" else name, null, icon = true) { done() }
+        add(act.words(rule().words { id -> boxes.first { it.id == id }.sentence }, 15f), 10)
 
-        section("To open it")
+        section("Steps to open it")
         boxes.forEachIndexed { i, b ->
-            card {
-                if (boxes.size > 1) add(act.words("Group ${i + 1}", 14f, Look.DIM), 10)
-                for (s in b.steps) {
-                    row(s.title, b.summary(s), arrow()) { openPage(b, s) }
-                    line()
-                }
-                if (b.steps.size > 1) {
-                    segments(listOf("Any one of these", "All of these"), if (b.all) 1 else 0) { b.all = it == 1 }
-                    line()
-                }
-                if (!own) {
-                    needed(b)
-                    line()
-                }
-                row(if (b.steps.isEmpty()) "Pick ways" else "Add or remove ways", null, arrow(), "choose$i") { openPage(pick = b) }
-                if (boxes.size > 1) {
-                    line()
-                    row("Remove this group", null, null, "remove$i") {
-                        boxes.remove(b)
-                        render()
-                    }
-                }
-            }
+            if (i > 0) between("and")
+            card { step(i, b) }
         }
-        // Groups that wait for a limit are always needed once they are on, so they are not part of this choice.
-        val always = boxes.withIndex().filter { it.value.after == 0 }.map { it.index + 1 }
-        if (always.size > 1) {
-            card {
-                val which = if (always.size == boxes.size) "all groups" else "groups " + always.dropLast(1).joinToString(", ") + " and " + always.last()
-                add(act.words(if (always.size == 2 && boxes.size == 2) "Finish both groups, or just one?" else "Finish $which, or just one?", 16f), 10)
-                segments(listOf(if (always.size == 2) "Both" else "All", "Just one"), if (every) 0 else 1) { every = it == 0 }
-            }
-        }
-        wide(if (boxes.size == 1) "Add a second group" else "Add another group", "addbox", 10) {
-            val first = boxes[0]
-            // A second group only changes something as a mix: (a or b) and (c or d), or (a and b) or (c and d).
-            if (boxes.size == 1) every = !first.all
+        wide("Add a step", "addbox", 12) {
             lastId++
-            val b = Box(first.all, emptyList(), lastId, 0, wayKey(app, lastId))
+            val b = Box(emptyList(), lastId, 0, wayKey(app, lastId))
             b.isNew = true
             boxes.add(b)
             openPage(pick = b)
         }
 
-        if (boxes.any { it.after > 0 }) card {
-            row("Used so far", spent((Session.usedMs(store, app) / 60_000L).toInt()), null)
-            line()
-            row("Starts over every day at", null, act.words(clock(resetAt), 17f, bold = true), "resetAt") { pickReset() }
+        if (boxes.any { it.after > 0 }) {
+            section("Daily use")
+            card {
+                row("Used today", null, act.words(spent((Session.usedMs(store, app) / 60_000L).toInt()), 17f, bold = true))
+                line()
+                row("New day starts at", null, act.words(clock(resetAt), 17f, bold = true), "resetAt") { pickReset() }
+            }
         }
 
         if (own) {
             add(act.words("App Lock always locks as soon as you leave it.", 14f, Look.DIM), 18)
         } else {
             card {
-                row("Lock it again", relockWords(), act.words(if (locking) "\u25B4" else "\u25BE", 22f, Look.DIM), "relock") {
+                row("When it locks again", relockWords(), act.words(if (locking) "\u25B4" else "\u25BE", 22f, Look.DIM), "relock") {
                     locking = !locking
                     render()
                 }
@@ -209,10 +180,11 @@ class Editor(private val act: Activity, private val app: String, private val nam
                 timing("After the phone locks", "Screen off", relock.screen, 0) { relock = relock.copy(screen = it) }
                 add(act.words("Whichever happens first locks it.", 14f, Look.DIM), 8)
             }
+            section("While it's locked")
             card {
-                checkbox("Lock its notifications too", "While it is locked, they show only the app's name", "notes", notes) { notes = !notes }
+                checkbox("Hide its notifications", "They show only the app's name", "notes", notes) { notes = !notes }
                 line()
-                checkbox("Lock its widgets too", "While it is locked, its home screen widgets are covered", "widgets", widgets) { widgets = !widgets }
+                checkbox("Cover its widgets", "On the home screen", "widgets", widgets) { widgets = !widgets }
             }
         }
 
@@ -223,11 +195,11 @@ class Editor(private val act: Activity, private val app: String, private val nam
         keep.background = RippleDrawable(ColorStateList.valueOf(0x44FFFFFF), act.box(Look.SAVE, 38), null)
         TestHooks.mark(keep, "save")
         add(keep, 22)
-        wide("Cancel (change nothing)", "cancel", 10) { done() }
+        wide("Cancel", "cancel", 10) { done() }
     }
 
     private fun LinearLayout.pickPage(b: Box) {
-        header("Ways to open it", if (boxes.size > 1) "$name, group ${boxes.indexOf(b) + 1}" else name) { closePage() }
+        header("Step ${boxes.indexOf(b) + 1}", "Pick one or more. When it opens, any one is enough.") { closePage() }
         val kinds = listOf(
             "Prove it's you" to listOf(Step.PIN, Step.THUMB, Step.PHONE),
             "Slow down" to listOf(Step.WAIT, Step.WHY, Step.MINUTES, Step.SENTENCE),
@@ -262,15 +234,66 @@ class Editor(private val act: Activity, private val app: String, private val nam
         finished()
     }
 
-    /** Whether a group always counts, or only after the app was used for some time. */
-    private fun LinearLayout.needed(b: Box) {
-        row("When it's needed", if (b.after == 0) "Always" else "After ${spent(b.after)} of use", null, "needed${b.id}")
-        segments(listOf("Always", "After some use"), if (b.after == 0) 0 else 1) {
+    /** One step on the main page: its options, and when it is needed. */
+    private fun LinearLayout.step(i: Int, b: Box) {
+        val head = LinearLayout(act)
+        head.gravity = Gravity.CENTER_VERTICAL
+        head.minimumHeight = act.dp(48)
+        val title = act.words("Step ${i + 1}" + if (b.steps.size > 1) ": any one of these" else "", 14f, Look.DIM, bold = true)
+        head.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (boxes.size > 1) {
+            val bin = ImageView(act)
+            bin.setImageResource(R.drawable.ic_trash)
+            bin.scaleType = ImageView.ScaleType.CENTER
+            bin.background = act.box(Look.RAISED, 12, Look.EDGE)
+            bin.contentDescription = "Remove step ${i + 1}"
+            bin.setOnClickListener {
+                boxes.remove(b)
+                problem = ""
+                render()
+            }
+            TestHooks.mark(bin, "remove$i")
+            head.addView(bin, LinearLayout.LayoutParams(act.dp(40), act.dp(36)))
+        }
+        add(head, 2)
+        b.steps.forEachIndexed { n, s ->
+            if (n > 0) between("or")
+            row(s.title, b.summary(s), arrow()) { openPage(b, s) }
+        }
+        wide(if (b.steps.isEmpty()) "Pick an option" else "Add or change options", "choose$i", 6) { openPage(pick = b) }
+        if (own) return
+        row("When it's needed", if (b.after == 0) "Always" else "After ${spent(b.after)} of use each day",
+            act.words(if (b.timing) "\u25B4" else "\u25BE", 22f, Look.DIM), "needed${b.id}") {
+            b.timing = !b.timing
+            render()
+        }
+        if (!b.timing) return
+        val inner = LinearLayout(act)
+        inner.orientation = LinearLayout.VERTICAL
+        inner.background = act.box(Look.BG, 14, Look.EDGE)
+        inner.setPadding(act.dp(12), act.dp(4), act.dp(12), act.dp(10))
+        inner.segments(listOf("Always", "After some use"), if (b.after == 0) 0 else 1) {
             b.after = if (it == 0) 0 else if (b.after > 0) b.after else 60
         }
-        if (b.after == 0) return
-        stepper("Hours", b.after / 60, 0, 23, 1) { b.after = maxOf(it * 60 + b.after % 60, 1) }
-        stepper("Minutes", b.after % 60, 0, 59, 5) { b.after = maxOf(b.after / 60 * 60 + it, 1) }
+        if (b.after > 0) {
+            inner.stepper("Hours", b.after / 60, 0, 23, 1) { b.after = maxOf(it * 60 + b.after % 60, 1) }
+            inner.stepper("Minutes", b.after % 60, 0, 59, 5) { b.after = maxOf(b.after / 60 * 60 + it, 1) }
+        }
+        add(inner, 2)
+    }
+
+    /** "and" between steps, "or" between options. */
+    private fun LinearLayout.between(word: String) {
+        val r = LinearLayout(act)
+        r.gravity = Gravity.CENTER_VERTICAL
+        fun rule() = View(act).also {
+            it.setBackgroundColor(Look.EDGE)
+            r.addView(it, LinearLayout.LayoutParams(0, act.dp(1), 1f))
+        }
+        rule()
+        r.addView(act.words(word, 14f, if (word == "and") Look.TEXT else Look.DIM, bold = word == "and").also { it.setPadding(act.dp(12), 0, act.dp(12), 0) })
+        rule()
+        add(r, if (word == "and") 8 else 0)
     }
 
     private fun clock(minutes: Int): String =
@@ -383,18 +406,16 @@ class Editor(private val act: Activity, private val app: String, private val nam
     }
 
     private fun relockWords(): String {
-        fun part(ms: Long, what: String) = when {
-            ms < 0 -> null
-            ms == 0L -> what
-            else -> "${ms / 60_000L} min after $what"
-        }
-        val on = listOfNotNull(part(relock.leave, "leaving"), part(relock.swipe, "swiping away"), part(relock.screen, "phone lock"))
-        return if (on.isEmpty()) "Never. Turn something on." else on.joinToString(", or ").replaceFirstChar { it.uppercase() }
+        val on = listOf(relock.leave to "I leave it", relock.swipe to "I swipe it away", relock.screen to "the phone locks").filter { it.first >= 0 }
+        if (on.isEmpty()) return "Never. Turn something on."
+        val now = on.filter { it.first == 0L }.joinToString(" or ") { it.second }
+        val later = on.filter { it.first > 0 }.map { "${spent((it.first / 60_000L).toInt())} after ${it.second}" }
+        return (listOf(now).filter { it.isNotEmpty() }.map { "Right away when $it" } + later).joinToString("\n")
     }
 
     // ---- The pieces the pages are made of ----
 
-    private fun LinearLayout.header(title: String, sub: String, icon: Boolean = false, back: () -> Unit) {
+    private fun LinearLayout.header(title: String, sub: String?, icon: Boolean = false, back: () -> Unit) {
         val row = LinearLayout(act)
         row.gravity = Gravity.CENTER_VERTICAL
         val arrow = act.words("\u2190", 26f)
@@ -413,7 +434,7 @@ class Editor(private val act: Activity, private val app: String, private val nam
         val words = LinearLayout(act)
         words.orientation = LinearLayout.VERTICAL
         words.add(act.words(title, 22f, bold = true))
-        words.add(act.words(sub, 14f, Look.DIM))
+        if (sub != null) words.add(act.words(sub, 14f, Look.DIM))
         row.addView(words, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also { it.marginStart = act.dp(10) })
         add(row)
     }
@@ -501,7 +522,7 @@ class Editor(private val act: Activity, private val app: String, private val nam
         fun key(text: String, says: String, tap: () -> Unit) {
             val k = act.words(text, 18f)
             k.gravity = Gravity.CENTER
-            k.background = act.box(Look.RAISED, 17)
+            k.background = act.box(Look.RAISED, 17, Look.EDGE)
             k.contentDescription = says
             k.setOnClickListener { tap() }
             r.addView(k, LinearLayout.LayoutParams(act.dp(34), act.dp(34)))
@@ -605,12 +626,12 @@ class Editor(private val act: Activity, private val app: String, private val nam
     private fun save() {
         val r = rule()
         problem = when {
-            r.groups.isEmpty() -> "Pick at least one way to open it."
-            boxes.any { it.steps.isEmpty() } -> "One group is empty. Pick a way for it, or remove it."
-            boxes.any { Step.SENTENCE in it.steps && it.sentence.isBlank() } -> "Set your sentence first, or take that way out."
-            boxes.any { Step.CODE in it.steps && (it.code.isEmpty() || !act.has(Manifest.permission.CAMERA)) } -> "Save a code first, or take that way out."
-            Step.STEPS in r.steps && !act.has(Manifest.permission.ACTIVITY_RECOGNITION) -> "Allow step counting first, or take that way out."
-            !own && relock == Relock(Relock.OFF, Relock.OFF, Relock.OFF) -> "Turn on at least one \"Lock it again\" switch."
+            r.groups.isEmpty() -> "Pick at least one option."
+            boxes.any { it.steps.isEmpty() } -> "Step ${boxes.indexOfFirst { it.steps.isEmpty() } + 1} is empty. Pick an option for it, or remove it."
+            boxes.any { Step.SENTENCE in it.steps && it.sentence.isBlank() } -> "Set your sentence first, or remove that option."
+            boxes.any { Step.CODE in it.steps && (it.code.isEmpty() || !act.has(Manifest.permission.CAMERA)) } -> "Save a code first, or remove that option."
+            Step.STEPS in r.steps && !act.has(Manifest.permission.ACTIVITY_RECOGNITION) -> "Allow step counting first, or remove that option."
+            !own && relock == Relock(Relock.OFF, Relock.OFF, Relock.OFF) -> "Turn on at least one switch under \"When it locks again\"."
             else -> ""
         }
         if (problem.isNotEmpty()) return render()

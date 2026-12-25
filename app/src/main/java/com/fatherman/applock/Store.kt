@@ -60,28 +60,73 @@ class Store(ctx: Context) {
     /** What it takes to open [app]. App Lock's own screen uses its package name. */
     fun rule(app: String): Rule {
         var saved = p.getString("rule:$app", null)
-        // Older builds shared one sentence between all groups. Give each group its own copy, once.
-        if (saved != null && '~' !in saved) {
-            val old = Rule.load(saved)
-            val split = old.copy(groups = old.groups.mapIndexed { i, g -> g.copy(id = i) })
-            for (g in split.groups) if (g.id > 0) copyWays(app, wayKey(app, g.id))
-            setRule(app, split)
-            saved = split.save()
-        }
+        if (saved != null && !saved.startsWith(Rule.HEAD + "/")) saved = modern(app, saved)
         return if (saved == null && app == own) Rule.OWN else Rule.load(saved)
     }
 
+    /** The lock of [app] in words. */
+    fun words(app: String) = rule(app).words { sentence(wayKey(app, it)) }
+
     fun setRule(app: String, rule: Rule) = p.edit().putString("rule:$app", rule.save()).apply()
 
-    private fun copyWays(from: String, to: String) {
+    /**
+     * Older builds had "any" or "all" twice: inside a group, and between groups. Now every step is
+     * needed and any one of its options is enough, so an old "all" group becomes several steps.
+     */
+    private fun modern(app: String, saved: String): String {
+        val parts = saved.split("/")
+        val old = parts.drop(1).mapNotNull { part -> Rule.group(part)?.let { it to part.startsWith("all") } }.toMutableList()
+        // Before v 3.9 groups shared their settings. Give each its own.
+        if ('~' !in saved) for (i in 1 until old.size) {
+            old[i] = old[i].first.copy(id = i) to old[i].second
+            copyWays(app, wayKey(app, i), old[i].first.steps)
+        }
+        var last = old.maxOfOrNull { it.first.id } ?: 0
+        val out = ArrayList<Group>()
+        var always = old.filter { it.first.after == 0 }
+        if (parts[0] != "all" && always.size > 1) {
+            if (always.all { !it.second || it.first.steps.size == 1 }) {
+                // (a or b) or (c) is one step with three options.
+                var one = always[0].first
+                for ((g, _) in always.drop(1)) {
+                    val more = g.steps.filter { it !in one.steps }
+                    copyWays(wayKey(app, g.id), wayKey(app, one.id), more)
+                    one = one.copy(steps = Step.values().filter { it in one.steps || it in more })
+                }
+                always = listOf(one to false)
+            } else always = always.take(1)
+        }
+        for ((g, all) in always + old.filter { it.first.after > 0 }) {
+            if (!all) out.add(g)
+            else g.steps.forEachIndexed { i, step ->
+                val id = if (i == 0) g.id else ++last
+                if (i > 0) copyWays(wayKey(app, g.id), wayKey(app, id), listOf(step))
+                out.add(Group(listOf(step), id, g.after))
+            }
+        }
+        val rule = if (out.isEmpty()) Rule.DEFAULT else Rule(out)
+        setRule(app, rule)
+        return rule.save()
+    }
+
+    private fun copyWays(from: String, to: String, steps: List<Step>) {
         val e = p.edit()
-        e.putString("sentence:$to", sentence(from)).putInt("accuracy:$to", accuracy(from))
-        if (code(from).isNotEmpty()) e.putString("code:$to", code(from))
-        for ((key, v) in p.all) if (key.startsWith("opt:$from:") && v is String) e.putString("opt:$to:" + key.substringAfterLast(':'), v)
+        if (Step.SENTENCE in steps) e.putString("sentence:$to", sentence(from)).putInt("accuracy:$to", accuracy(from))
+        if (Step.CODE in steps && code(from).isNotEmpty()) e.putString("code:$to", code(from))
+        for ((key, v) in p.all) if (key.startsWith("opt:$from:") && v is String) {
+            val id = key.substringAfterLast(':')
+            val step = when (id) {
+                MATH_LEVEL -> Step.MATH
+                SENTENCE_CAPS -> Step.SENTENCE
+                WHY_QUESTION -> Step.WHY
+                else -> Num.values().firstOrNull { it.name == id }?.step
+            }
+            if (step in steps) e.putString("opt:$to:$id", v)
+        }
         e.apply()
     }
 
-    /** Drops the settings of a group that was removed. */
+    /** Drops the settings of a step that was removed. */
     fun forgetWays(key: String) {
         val e = p.edit()
         for (k in listOf("sentence", "accuracy", "code")) e.remove("$k:$key")
