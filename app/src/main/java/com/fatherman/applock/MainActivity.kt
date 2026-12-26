@@ -1,6 +1,9 @@
 package com.fatherman.applock
 
 import android.Manifest
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ObjectAnimator
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
@@ -31,11 +34,10 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.BaseAdapter
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ListView
 import android.widget.TextView
 import com.fatherman.applock.Look.add
 import com.fatherman.applock.Look.box
@@ -51,7 +53,17 @@ class MainActivity : Activity() {
 
     private lateinit var store: Store
     private lateinit var top: LinearLayout
-    private lateinit var list: ListView
+    private lateinit var scroll: ScrollView
+    private lateinit var appsCard: LinearLayout
+    private lateinit var appsTitle: LinearLayout
+    private lateinit var appsArrow: TextView
+    private lateinit var appsInside: LinearLayout
+    private lateinit var appsRows: LinearLayout
+    private lateinit var closeTab: View
+    private lateinit var bottom: LinearLayout
+    private val rowViews = HashMap<String, LinearLayout>()
+    /** The "Apps to lock" drop-down. Closed at first. */
+    private var appsOpen = false
     private var all = listOf<Entry>()
     private var shown = listOf<Entry>()
     private var filter = ""
@@ -69,12 +81,6 @@ class MainActivity : Activity() {
 
         top = LinearLayout(this)
         top.orientation = LinearLayout.VERTICAL
-        val head = LinearLayout(this)
-        head.orientation = LinearLayout.VERTICAL
-        head.setPadding(0, dp(18), 0, dp(6))
-        head.add(top)
-        head.add(words("Apps to lock", 20f, bold = true), 24)
-        head.add(words("Tap an app to choose how it opens. Tap \u2606 to keep it at the top.", 14f, Look.DIM), 4)
         val search = EditText(this)
         search.hint = "Search"
         search.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
@@ -90,18 +96,53 @@ class MainActivity : Activity() {
                 refilter()
             }
         })
-        head.add(search, 10)
 
-        list = ListView(this)
-        list.setBackgroundColor(Look.BG)
-        list.divider = null
-        list.clipToPadding = false
-        list.setPadding(dp(18), 0, dp(18), dp(32))
-        list.isVerticalScrollBarEnabled = false
-        list.addHeaderView(head, null, false)
-        list.adapter = rows
-        list.visibility = View.INVISIBLE
-        setContentView(list)
+        appsArrow = words("\u25BE", 22f, Look.DIM)
+        appsTitle = LinearLayout(this)
+        appsTitle.gravity = Gravity.CENTER_VERTICAL
+        appsTitle.minimumHeight = dp(48)
+        appsTitle.setPadding(dp(8), 0, dp(8), 0)
+        appsTitle.addView(words("Apps to lock", 18f, bold = true),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        appsTitle.addView(appsArrow)
+        appsTitle.setOnClickListener { if (appsOpen) closeApps() else openApps() }
+
+        appsRows = LinearLayout(this)
+        appsRows.orientation = LinearLayout.VERTICAL
+        appsInside = LinearLayout(this)
+        appsInside.orientation = LinearLayout.VERTICAL
+        appsInside.background = box(Look.BG, 14, Look.EDGE)
+        appsInside.setPadding(dp(8), dp(10), dp(8), dp(8))
+        appsInside.add(words("Tap an app to choose how it opens. Tap \u2606 to keep it at the top.", 14f, Look.DIM))
+        appsInside.add(search, 10)
+        appsInside.add(appsRows, 6)
+
+        closeTab = pill("\u25B4 Close") { closeApps() }
+
+        appsCard = panel {
+            setPadding(dp(10), dp(8), dp(10), dp(10))
+            add(appsTitle)
+            add(appsInside, 8)
+            add(closeTab, 10, dp(140))
+        }
+        bottom = LinearLayout(this)
+        bottom.orientation = LinearLayout.VERTICAL
+
+        val page = LinearLayout(this)
+        page.orientation = LinearLayout.VERTICAL
+        page.setPadding(dp(18), dp(18), dp(18), dp(32))
+        // Takes the focus, so the keyboard does not come up by itself.
+        page.isFocusableInTouchMode = true
+        page.add(top)
+        page.add(appsCard, 16)
+        page.add(bottom, 16)
+        scroll = ScrollView(this)
+        scroll.setBackgroundColor(Look.BG)
+        scroll.isVerticalScrollBarEnabled = false
+        scroll.addView(page)
+        scroll.visibility = View.INVISIBLE
+        showApps()
+        setContentView(scroll)
         loadApps()
     }
 
@@ -111,7 +152,7 @@ class MainActivity : Activity() {
         if (store.hasPin && store.apps.isNotEmpty() && Session.now() > Session.settingsOpenUntil) {
             closeEditor()
             dialog?.dismiss()
-            list.visibility = View.INVISIBLE
+            scroll.visibility = View.INVISIBLE
             Session.pickingFile = false
             startActivity(LockActivity.intent(this, packageName))
             return
@@ -119,7 +160,7 @@ class MainActivity : Activity() {
         Session.settingsOpenUntil = Long.MAX_VALUE
         Session.pickingFile = false
         open = true
-        list.visibility = View.VISIBLE
+        scroll.visibility = View.VISIBLE
         draw()
         editor?.render()
         Version.check(this) { runOnUiThread { if (open && !isDestroyed) draw() } }
@@ -148,13 +189,13 @@ class MainActivity : Activity() {
         val e = editor ?: return
         editor = null
         e.close()
-        setContentView(list)
+        setContentView(scroll)
         Session.load(this)
         draw()
-        rows.notifyDataSetChanged()
+        showRows()
         NoteService.live?.sweep()
         // The red banner is at the top.
-        if (missing().isNotEmpty()) list.setSelection(0)
+        if (missing().isNotEmpty()) scroll.scrollTo(0, 0)
     }
 
     private fun canPost() = getSystemService(NotificationManager::class.java).let {
@@ -185,7 +226,12 @@ class MainActivity : Activity() {
         super.onStop()
         // Leaving or closing locks it at once. Turning the phone sideways is not leaving.
         // The phone's file page is part of saving and restoring, so it is not leaving.
-        if (open && !isChangingConfigurations && !Session.pickingFile) Session.settingsOpenUntil = 0
+        if (open && !isChangingConfigurations && !Session.pickingFile) {
+            Session.settingsOpenUntil = 0
+            // Next time it starts closed again.
+            appsOpen = false
+            showApps()
+        }
         open = false
     }
 
@@ -193,6 +239,7 @@ class MainActivity : Activity() {
         super.onDestroy()
         dialog?.dismiss()
         editor?.close()
+        appsTitle.removeCallbacks(lightOff)
     }
 
     private fun serviceOn(): Boolean {
@@ -224,12 +271,13 @@ class MainActivity : Activity() {
             add(pill("Change PIN") { choosePin() }, 10)
         }, 16)
 
-        top.add(panel {
+        bottom.removeAllViews()
+        bottom.add(panel {
             add(words("Backup", 18f, bold = true))
             add(pill("Save to a file") { pickFile(SAVE_FILE) }, 12)
             add(pill("Restore from a file") { pickFile(OPEN_FILE) }, 10)
             if (undoFile().exists()) add(pill("Undo restore") { undoRestore() }, 10)
-        }, 16)
+        })
     }
 
     // ---- Backup ----
@@ -336,7 +384,7 @@ class MainActivity : Activity() {
         refilter()
         draw()
         // The red banner is at the top.
-        if (missing().isNotEmpty()) list.setSelection(0)
+        if (missing().isNotEmpty()) scroll.scrollTo(0, 0)
         tell(if (done) said else "Couldn't save the change")
         return done
     }
@@ -542,7 +590,62 @@ class MainActivity : Activity() {
 
     private fun refilter() {
         shown = all.filter { it.name.contains(filter, ignoreCase = true) }
-        rows.notifyDataSetChanged()
+        showRows()
+    }
+
+    // ---- The "Apps to lock" drop-down ----
+
+    private fun openApps() {
+        appsOpen = true
+        showApps()
+    }
+
+    /** Glides up to the title first and only then folds the list away, so nothing jumps. */
+    private fun closeApps() {
+        val page = scroll.getChildAt(0)
+        val folded = appsInside.height + dp(8) + if (closeTab.visibility == View.VISIBLE) closeTab.height + dp(10) else 0
+        val lowest = maxOf(0, page.height - folded - scroll.height)
+        val to = minOf(scroll.scrollY, maxOf(0, appsCard.top - dp(8)), lowest)
+        currentFocus?.let {
+            getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(it.windowToken, 0)
+            it.clearFocus()
+        }
+        val glide = ObjectAnimator.ofInt(scroll, "scrollY", scroll.scrollY, to).setDuration(if (to == scroll.scrollY) 0L else 300L)
+        glide.addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(a: Animator) {
+                appsOpen = false
+                showApps()
+                flashTitle()
+            }
+        })
+        glide.start()
+    }
+
+    private fun showApps() {
+        appsArrow.text = if (appsOpen) "\u25B4" else "\u25BE"
+        appsTitle.contentDescription = "Apps to lock, " + if (appsOpen) "open" else "closed"
+        appsInside.visibility = if (appsOpen) View.VISIBLE else View.GONE
+        closeTab.visibility = View.GONE
+        showRows()
+    }
+
+    private val lightOff = Runnable { appsTitle.background = null }
+
+    private fun flashTitle() {
+        appsTitle.removeCallbacks(lightOff)
+        appsTitle.background = box(Look.RAISED, 14, Look.EDGE)
+        appsTitle.postDelayed(lightOff, 2500)
+    }
+
+    private fun showRows() {
+        if (!appsOpen) return
+        appsRows.removeAllViews()
+        for (e in shown) appsRows.add(row(e))
+        // A close tab at the bottom only when the card is taller than 3/4 of the screen.
+        appsCard.post {
+            val tall = appsOpen && appsInside.height + appsTitle.height > resources.displayMetrics.heightPixels * 3 / 4
+            closeTab.visibility = if (tall) View.VISIBLE else View.GONE
+        }
     }
 
     /** The switch: off unlocks for good, on asks how it should open. */
@@ -553,7 +656,7 @@ class MainActivity : Activity() {
         NoteService.clear(this, e.pkg)
         Session.load(this)
         draw()
-        rows.notifyDataSetChanged()
+        showRows()
     }
 
     private companion object {
@@ -564,47 +667,40 @@ class MainActivity : Activity() {
         const val MOST_BYTES = 5_000_000
     }
 
-    private val rows = object : BaseAdapter() {
-        override fun getCount() = shown.size
-        override fun getItem(i: Int) = shown[i]
-        override fun getItemId(i: Int) = i.toLong()
-
-        override fun getView(i: Int, old: View?, parent: ViewGroup): View {
-            val row = old as? LinearLayout ?: LinearLayout(this@MainActivity).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = dp(64)
-                // The pin star stays at the far left, well away from the switch.
-                addView(words("", 24f).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(40), dp(48)))
-                addView(ImageView(context), LinearLayout.LayoutParams(dp(40), dp(40)).also { it.marginStart = dp(6) })
-                val text = LinearLayout(context)
-                text.orientation = LinearLayout.VERTICAL
-                text.addView(words("", 17f))
-                text.addView(words("", 13f, Look.DIM))
-                addView(text, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also {
-                    it.marginStart = dp(14)
-                })
-                addView(Toggle(context))
-            }
-            val e = shown[i]
-            (row.getChildAt(1) as ImageView).setImageDrawable(e.icon)
-            val locked = e.pkg in store.apps
-            val text = row.getChildAt(2) as LinearLayout
-            (text.getChildAt(0) as TextView).text = e.name
-            val how = text.getChildAt(1) as TextView
-            how.text = if (locked) store.words(e.pkg) else ""
-            how.visibility = if (locked) View.VISIBLE else View.GONE
-            val star = row.getChildAt(0) as TextView
-            val up = e.pkg in store.pinned
-            star.text = if (up) "\u2605" else "\u2606"
-            star.setTextColor(if (up) Look.TEXT else Look.DIM)
-            star.contentDescription = if (up) "Unpin ${e.name}" else "Pin ${e.name} to the top"
-            star.setOnClickListener { pin(e) }
-            val switch = row.getChildAt(3) as Toggle
-            switch.isOn = locked
-            switch.contentDescription = "Lock ${e.name}"
-            switch.setOnClickListener { toggle(e) }
-            row.setOnClickListener { edit(e.pkg, e.name) }
-            return row
-        }
+    private fun row(e: Entry): View {
+        val row = rowViews.getOrPut(e.pkg) { LinearLayout(this@MainActivity).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(64)
+            // The pin star stays at the far left, well away from the switch.
+            addView(words("", 24f).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(40), dp(48)))
+            addView(ImageView(context), LinearLayout.LayoutParams(dp(40), dp(40)).also { it.marginStart = dp(6) })
+            val text = LinearLayout(context)
+            text.orientation = LinearLayout.VERTICAL
+            text.addView(words("", 17f))
+            text.addView(words("", 13f, Look.DIM))
+            addView(text, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also {
+                it.marginStart = dp(14)
+            })
+            addView(Toggle(context))
+        } }
+        (row.getChildAt(1) as ImageView).setImageDrawable(e.icon)
+        val locked = e.pkg in store.apps
+        val text = row.getChildAt(2) as LinearLayout
+        (text.getChildAt(0) as TextView).text = e.name
+        val how = text.getChildAt(1) as TextView
+        how.text = if (locked) store.words(e.pkg) else ""
+        how.visibility = if (locked) View.VISIBLE else View.GONE
+        val star = row.getChildAt(0) as TextView
+        val up = e.pkg in store.pinned
+        star.text = if (up) "\u2605" else "\u2606"
+        star.setTextColor(if (up) Look.TEXT else Look.DIM)
+        star.contentDescription = if (up) "Unpin ${e.name}" else "Pin ${e.name} to the top"
+        star.setOnClickListener { pin(e) }
+        val switch = row.getChildAt(3) as Toggle
+        switch.isOn = locked
+        switch.contentDescription = "Lock ${e.name}"
+        switch.setOnClickListener { toggle(e) }
+        row.setOnClickListener { edit(e.pkg, e.name) }
+        return row
     }
 }
