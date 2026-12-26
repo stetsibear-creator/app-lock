@@ -237,6 +237,39 @@ class Store(ctx: Context) {
         get() = p.getString("code", "")!!
         set(v) = p.edit().putString("code", v).apply()
 
+    // ---- Backup ----
+
+    /** Every setting as it is now. */
+    fun everything(): Map<String, *> {
+        Session.saveUsed(this)
+        return p.all
+    }
+
+    /** What [restore] would save for [file]. */
+    fun afterRestoring(file: Map<String, Any>, never: Set<String>): Map<String, Any> {
+        val timed = apps + everything().keys.filter { it.startsWith("used:") }.map { it.substringAfter(':') }
+        val spent = timed.associateWith { Session.usedMs(this, it) }
+        return Backup.restored(file, p.getString("pin", null), never, spent) { reset ->
+            LocalDateTime.now().minusMinutes(reset.toLong()).toLocalDate().toEpochDay()
+        }
+    }
+
+    /** Puts the whole of [file] in place in one write, so it is never left half done. The PIN stays. */
+    fun restore(file: Map<String, Any>, never: Set<String>): Boolean {
+        val next = afterRestoring(file, never)
+        val e = p.edit().clear()
+        for ((key, v) in next) when (v) {
+            is String -> e.putString(key, v)
+            is Int -> e.putInt(key, v)
+            is Long -> e.putLong(key, v)
+            is Boolean -> e.putBoolean(key, v)
+            is Set<*> -> e.putStringSet(key, v.filterIsInstance<String>().toSet())
+        }
+        val done = e.commit()
+        Session.forgetUsed()
+        return done
+    }
+
     val hasPin get() = p.contains("pin")
 
     fun setPin(pin: String) = p.edit().putString("pin", PinHash.make(pin)).apply()
@@ -256,6 +289,9 @@ object Session {
 
     /** App Lock's own settings: open until this moment. */
     var settingsOpenUntil = 0L
+
+    /** The phone's file page is open over App Lock, to save or restore. */
+    var pickingFile = false
 
     var wrong = 0
     var waitUntil = 0L
@@ -304,6 +340,12 @@ object Session {
         unsaved.remove(app)
         s.setUsed(app, used.getValue(app))
         return 0
+    }
+
+    /** Read it fresh next time. */
+    fun forgetUsed() {
+        used.clear()
+        unsaved.clear()
     }
 
     /** The used time starts over on its own when the reset time comes. */

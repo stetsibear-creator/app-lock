@@ -3,6 +3,18 @@ package com.fatherman.applock
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ActivityNotFoundException
+import android.content.res.ColorStateList
+import android.graphics.drawable.RippleDrawable
+import android.text.format.DateFormat
+import android.widget.ScrollView
+import android.widget.Toast
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Intent
@@ -47,6 +59,8 @@ class MainActivity : Activity() {
     private var editor: Editor? = null
     /** This screen is showing unlocked right now. */
     private var open = false
+    /** A file he picked, waiting until this screen is unlocked. */
+    private var picked: Pair<Int, Uri>? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -96,15 +110,29 @@ class MainActivity : Activity() {
         // Otherwise the lock could be switched off without passing it.
         if (store.hasPin && store.apps.isNotEmpty() && Session.now() > Session.settingsOpenUntil) {
             closeEditor()
+            dialog?.dismiss()
             list.visibility = View.INVISIBLE
             startActivity(LockActivity.intent(this, packageName))
             return
         }
         Session.settingsOpenUntil = Long.MAX_VALUE
+        Session.pickingFile = false
         open = true
         list.visibility = View.VISIBLE
         draw()
         editor?.render()
+        Version.check(this) { runOnUiThread { if (open && !isDestroyed) draw() } }
+        usePicked()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // Opened again from its icon while the file page was up: lock as usual.
+        if (Session.pickingFile) {
+            Session.pickingFile = false
+            Session.settingsOpenUntil = 0
+        }
+        picked = null
     }
 
     private fun edit(app: String, name: String) {
@@ -155,7 +183,8 @@ class MainActivity : Activity() {
     override fun onStop() {
         super.onStop()
         // Leaving or closing locks it at once. Turning the phone sideways is not leaving.
-        if (open && !isChangingConfigurations) Session.settingsOpenUntil = 0
+        // The phone's file page is part of saving and restoring, so it is not leaving.
+        if (open && !isChangingConfigurations && !Session.pickingFile) Session.settingsOpenUntil = 0
         open = false
     }
 
@@ -175,7 +204,7 @@ class MainActivity : Activity() {
         val missing = missing()
         if (missing.isNotEmpty()) top.add(banner(missing))
         top.add(words("App Lock", 28f, bold = true), if (missing.isEmpty()) 0 else 16)
-        top.add(words("v " + packageManager.getPackageInfo(packageName, 0).versionName, 14f, Look.DIM))
+        top.add(words(Version.label(Version.mine(this), Version.newest(this)), 14f, Look.DIM))
         val ready = store.hasPin && serviceOn()
         val count = store.apps.size
         top.add(words(
@@ -193,7 +222,165 @@ class MainActivity : Activity() {
             add(own, 12)
             add(pill("Change PIN") { choosePin() }, 10)
         }, 16)
+
+        top.add(panel {
+            add(words("Backup", 18f, bold = true))
+            add(pill("Save to a file") { pickFile(SAVE_FILE) }, 12)
+            add(pill("Restore from a file") { pickFile(OPEN_FILE) }, 10)
+            if (undoFile().exists()) add(pill("Undo restore") { undoRestore() }, 10)
+        }, 16)
     }
+
+    // ---- Backup ----
+
+    private fun pickFile(code: Int) {
+        val pick = if (code == SAVE_FILE) Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json")
+            .putExtra(Intent.EXTRA_TITLE, "AppLock backup " + SimpleDateFormat("yyyy-MM-dd HH.mm", Locale.US).format(Date()) + ".json")
+        else Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
+        pick.addCategory(Intent.CATEGORY_OPENABLE)
+        picked = null
+        // Stays unlocked for a short while, to come back from the file page.
+        Session.pickingFile = true
+        Session.settingsOpenUntil = Session.now() + PICK_MS
+        try {
+            @Suppress("DEPRECATION") startActivityForResult(pick, code)
+        } catch (_: ActivityNotFoundException) {
+            Session.pickingFile = false
+            Session.settingsOpenUntil = Long.MAX_VALUE
+            tell("Couldn't open your files")
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(code, result, data)
+        val uri = data?.data ?: return
+        if (result == RESULT_OK && (code == SAVE_FILE || code == OPEN_FILE)) picked = code to uri
+    }
+
+    /** Only ever runs while unlocked. */
+    private fun usePicked() {
+        val (code, uri) = picked ?: return
+        picked = null
+        if (code == SAVE_FILE) return saveTo(uri)
+        val saved = readFrom(uri)?.let { Backup.read(it) } ?: return tell("Not an App Lock backup. Nothing changed.")
+        val at = Date(saved.at)
+        val date = DateFormat.getMediumDateFormat(this).format(at) + ", " + DateFormat.getTimeFormat(this).format(at)
+        confirm("Restore this backup?", "Saved $date", saved.settings, "Restore") { restore(saved.settings) }
+    }
+
+    private fun saveTo(uri: Uri) {
+        val text = Backup.write(store.everything(), System.currentTimeMillis())
+        val done = try {
+            contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) }
+            readFrom(uri) == text
+        } catch (_: Exception) {
+            false
+        }
+        tell(if (done) "Saved" else "Couldn't save the file")
+    }
+
+    /** The text of a file, or null if it can't be read or is far too big to be a backup. */
+    private fun readFrom(uri: Uri): String? = try {
+        contentResolver.openInputStream(uri)!!.use { input ->
+            val out = ByteArrayOutputStream()
+            val some = ByteArray(8192)
+            while (out.size() <= MOST_BYTES) {
+                val n = input.read(some)
+                if (n < 0) break
+                out.write(some, 0, n)
+            }
+            if (out.size() > MOST_BYTES) null else out.toString("UTF-8")
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    /** The settings from before the last restore. */
+    private fun undoFile() = File(filesDir, "before-restore.json")
+
+    private fun restore(file: Map<String, Any>) {
+        // Keep what is there now first, so it can be put back.
+        val keep = Backup.write(store.everything(), System.currentTimeMillis())
+        try {
+            val part = File(filesDir, "before-restore.part")
+            part.writeText(keep)
+            if (!part.renameTo(undoFile())) throw IOException()
+        } catch (_: IOException) {
+            return tell("Couldn't restore. Nothing changed.")
+        }
+        apply(file, "Restored")
+    }
+
+    private fun undoRestore() {
+        val saved = try {
+            Backup.read(undoFile().readText())
+        } catch (_: IOException) {
+            null
+        } ?: return tell("Couldn't undo. Nothing changed.")
+        confirm("Undo restore?", "Goes back to how it was before", saved.settings, "Undo restore") {
+            if (apply(saved.settings, "Undone")) undoFile().delete()
+            draw()
+        }
+    }
+
+    private fun apply(file: Map<String, Any>, said: String): Boolean {
+        val had = store.apps
+        val done = store.restore(file, neverLock())
+        Session.load(this)
+        val now = store.apps
+        for (app in had + now) if (app !in now || !store.hidesNotes(app)) NoteService.clear(this, app)
+        NoteService.live?.sweep()
+        all = ordered(all)
+        refilter()
+        draw()
+        // The red banner is at the top.
+        if (missing().isNotEmpty()) list.setSelection(0)
+        tell(if (done) said else "Couldn't save the change")
+        return done
+    }
+
+    /** Asks before settings are replaced, and says in red which locks that changes. */
+    private fun confirm(title: String, about: String, file: Map<String, Any>, yes: String, go: () -> Unit) {
+        dialog?.dismiss()
+        val now = store.everything()
+        val next = store.afterRestoring(file, neverLock())
+        val locked = store.apps
+        val kept = (next["apps"] as Set<*>)
+        val off = locked.filter { it !in kept }
+        val changed = (locked.filter { it in kept } + packageName).filter { Backup.differs(it, now, next) }
+
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        col.background = box(Look.SURFACE, 24)
+        col.setPadding(dp(20), dp(20), dp(20), dp(16))
+        col.add(words(title, 18f, bold = true))
+        col.add(words(about, 16f), 8)
+        col.add(words("This replaces your App Lock settings.", 16f, Look.OFF, bold = true), 12)
+        if (off.isNotEmpty()) col.add(words("No longer locked: " + off.joinToString(", ") { nameOf(it) }, 16f, Look.OFF), 8)
+        if (changed.isNotEmpty()) col.add(words("Lock changes: " + changed.joinToString(", ") { nameOf(it) }, 16f, Look.OFF), 8)
+        val buttons = LinearLayout(this)
+        val d = AlertDialog.Builder(this).setView(ScrollView(this).apply { addView(col) }).create()
+        val ok = pill(yes, true) {
+            d.dismiss()
+            if (open) go()
+        }
+        ok.background = RippleDrawable(ColorStateList.valueOf(0x44FFFFFF), box(Look.SAVE, 26), null)
+        buttons.addView(pill("Cancel") { d.dismiss() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        buttons.addView(ok, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also { it.marginStart = dp(8) })
+        col.add(buttons, 16)
+        d.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        d.show()
+        dialog = d
+    }
+
+    private fun nameOf(pkg: String) = if (pkg == packageName) "App Lock" else try {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    } catch (_: Exception) {
+        "a removed app"
+    }
+
+    private fun tell(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
 
     /** Something that is not switched on yet, with one action per step. */
     private class Fix(val title: String, val steps: List<String>, val button: String, val go: () -> Unit) {
@@ -317,14 +504,16 @@ class MainActivity : Activity() {
         dialog = d
     }
 
+    /** Locking these could hide a phone call or trap the phone behind its own lock. */
+    private fun neverLock() = setOfNotNull(
+        packageName,
+        getSystemService(TelecomManager::class.java)?.defaultDialerPackage,
+        packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName
+    )
+
     private fun loadApps() = thread {
         val pm = packageManager
-        // Locking these could hide a phone call or trap the phone behind its own lock.
-        val never = setOfNotNull(
-            packageName,
-            getSystemService(TelecomManager::class.java)?.defaultDialerPackage,
-            pm.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName
-        )
+        val never = neverLock()
         val locked = store.apps
         val found = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
             .map { it.activityInfo }
@@ -364,6 +553,14 @@ class MainActivity : Activity() {
         Session.load(this)
         draw()
         rows.notifyDataSetChanged()
+    }
+
+    private companion object {
+        const val SAVE_FILE = 10
+        const val OPEN_FILE = 11
+        /** How long the file page may take before App Lock asks to be unlocked again. */
+        const val PICK_MS = 2 * 60_000L
+        const val MOST_BYTES = 5_000_000
     }
 
     private val rows = object : BaseAdapter() {
