@@ -26,6 +26,7 @@ object Look {
     const val BAD = 0xFFFFFFFF.toInt()
     const val SAVE = 0xFF2ECC71.toInt()
     const val ON = 0xFF2ECC71.toInt()
+    const val WARN = 0xFFFF9F1C.toInt()
     const val OFF = 0xFFE5484D.toInt()
 
     fun Context.dp(v: Int) = (v * resources.displayMetrics.density).toInt()

@@ -51,6 +51,7 @@
             android:launchMode="singleInstance"
             android:resizeableActivity="false"
             android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize"
             android:theme="@style/App.Lock"
             android:windowSoftInputMode="adjustResize" />
 

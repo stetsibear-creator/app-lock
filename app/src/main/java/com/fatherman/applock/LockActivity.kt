@@ -111,10 +111,6 @@ class LockActivity : Activity() {
         else if (info != null) icon.setImageDrawable(packageManager.getApplicationIcon(info))
         col.addView(icon, LinearLayout.LayoutParams(dp(72), dp(72)))
         col.add(words(if (own) "App Lock settings" else "${appName()} is locked", 22f, bold = true).also { it.gravity = Gravity.CENTER }, 14)
-        if (!own) {
-            val used = (Session.usedMs(Store(this), app) / 60_000L).toInt()
-            col.add(words("Used today: ${spent(used)}", 16f).also { it.gravity = Gravity.CENTER }, 6)
-        }
         // Which step this is, when there is more than one.
         val at = rule.groups.indexOfFirst { !it.met(finished) }
         if (rule.groups.size > 1 && at >= 0 && current != null) {
@@ -126,8 +122,29 @@ class LockActivity : Activity() {
         scroll.isFillViewport = true
         scroll.defaultFocusHighlightEnabled = false
         scroll.addView(col)
-        scroll.setBackgroundColor(Look.BG)
-        setContentView(scroll)
+        val all = LinearLayout(this)
+        all.orientation = LinearLayout.VERTICAL
+        all.setBackgroundColor(Look.BG)
+        // Outside the scrolling part, so it stays in view with the keyboard open too.
+        if (!own) all.add(usedToday())
+        all.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        setContentView(all)
+    }
+
+    /** White, orange once a "needed after some use" time is passed, red at twice that time. */
+    private fun usedToday(): TextView {
+        val store = Store(this)
+        val used = Session.usedMs(store, app)
+        val limit = store.rule(app).groups.filter { it.after > 0 }.minOfOrNull { it.after * 60_000L }
+        val color = when {
+            limit == null || used < limit -> Look.TEXT
+            used < limit * 2 -> Look.WARN
+            else -> Look.OFF
+        }
+        val t = words("Used today: ${spent((used / 60_000L).toInt())}", 26f, color, bold = true)
+        t.gravity = Gravity.CENTER
+        t.setPadding(dp(16), dp(20), dp(16), dp(8))
+        return t
     }
 
     private fun LinearLayout.button(label: String, main: Boolean, top: Int, on: () -> Unit) {
