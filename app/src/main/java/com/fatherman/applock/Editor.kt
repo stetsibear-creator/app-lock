@@ -55,6 +55,8 @@ class Editor(private val act: Activity, private val app: String, private val nam
     private val boxes: MutableList<Box>
     private var relock = store.relock(app)
     private var notes = store.hidesNotes(app)
+    private var previews = store.hidesPreview(app)
+    private var floating = store.hidesFloating(app)
     private var widgets = store.hidesWidgets(app)
     private var resetAt = store.reset(app)
     private val savedIds: List<Int>
@@ -181,11 +183,15 @@ class Editor(private val act: Activity, private val app: String, private val nam
                 timing("After the phone locks", "Screen off", relock.screen, 0) { relock = relock.copy(screen = it) }
                 add(act.words("Whichever happens first locks it.", 14f, Look.DIM), 8)
             }
-            section("While it's locked")
+            section("What to hide while it's locked")
             card {
-                checkbox("Hide its notifications", "They show only the app's name", "notes", notes) { notes = !notes }
+                checkbox("Recent apps preview", "Its card says \"Locked\"", "previews", previews) { previews = !previews }
                 line()
-                checkbox("Cover its widgets", "On the home screen", "widgets", widgets) { widgets = !widgets }
+                checkbox("Notifications", "They show only the app's name", "notes", notes) { notes = !notes }
+                line()
+                checkbox("Home screen widgets", "They say \"Locked\"", "widgets", widgets) { widgets = !widgets }
+                line()
+                checkbox("Floating video", "The small window that stays on top of other apps", "floating", floating) { floating = !floating }
             }
         }
 
@@ -729,6 +735,7 @@ class Editor(private val act: Activity, private val app: String, private val nam
             store.setRelock(app, relock)
             store.setHidesNotes(app, notes)
             store.setHidesWidgets(app, widgets)
+            store.setHidesScreens(app, previews, floating)
             if (!notes) NoteService.clear(act, app)
             store.apps = store.apps + app
         }

@@ -287,7 +287,8 @@ class LockService : AccessibilityService() {
         // Nothing listed: something lies over everything for a moment.
         if (open.isEmpty()) return
         val screen = screenArea()
-        fronts = open.filter { it.first in gate.locked }.map { (app, w) -> Front(app, w.id, realSize(w, screen)) }
+        // Apps whose preview may be seen are left alone.
+        fronts = open.filter { it.first in gate.locked && store.hidesPreview(it.first) }.map { (app, w) -> Front(app, w.id, realSize(w, screen)) }
         val here = fronts.mapTo(HashSet()) { it.app }
         val away = onRecents || open.any { it.first == launcher }
         // A window that can't be read yet may be the home screen, so don't take it for being back in the app.
@@ -469,7 +470,7 @@ class LockService : AccessibilityService() {
                     here[pkg] = card
                     val at = Rect().also { node.getBoundsInScreen(it) }
                     if (named[pkg].let { it == null || at.width() < it.second.width() }) named[pkg] = node to at
-                    if (gate.blocked(pkg, now) || pkg in pictures) hide.putIfAbsent(card, n to pkg)
+                    if ((gate.blocked(pkg, now) || pkg in pictures) && store.hidesPreview(pkg)) hide.putIfAbsent(card, n to pkg)
                 }
             }
         }
@@ -631,7 +632,7 @@ class LockService : AccessibilityService() {
     }
 
     /**
-     * Home screen widgets of locked apps, only where he ticked "Lock its widgets too". Android marks
+     * Home screen widgets of locked apps, only where he ticked "Home screen widgets". Android marks
      * what a widget draws with its own app's name; icons and labels belong to the home screen, so they are never covered.
      */
     private fun widgets(now: Long): List<Cover> {
@@ -705,7 +706,7 @@ class LockService : AccessibilityService() {
     private fun floating(): List<Cover> = windows
         .filter { w ->
             val pkg = w.root?.packageName?.toString()
-            w.isInPictureInPictureMode && pkg != null && Session.gate.blocked(pkg, Session.now())
+            w.isInPictureInPictureMode && pkg != null && Session.gate.blocked(pkg, Session.now()) && store.hidesFloating(pkg)
         }
         .map { w ->
             val r = Rect().also { w.getBoundsInScreen(it) }
@@ -999,7 +1000,7 @@ class LockService : AccessibilityService() {
         }
         // Android takes the app's picture when the lock screen goes over it, so wait behind the
         // cover until the page is really in the app and drawn.
-        val ready = seals == null || (open.any { it.first == app } && pageAt[app].let { it != null && now - it >= PAGE_MS })
+        val ready = seals == null || !store.hidesPreview(app) || (open.any { it.first == app } && pageAt[app].let { it != null && now - it >= PAGE_MS })
         if (!ready && now - coveredAt < 1000) return lookAgain(40)
         if (launchedFor != app || now - launchedAt > 1200) {
             launchedFor = app

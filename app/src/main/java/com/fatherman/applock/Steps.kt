@@ -145,7 +145,7 @@ fun challenge(ctx: Context, step: Step, app: String, done: (minutes: Int?) -> Un
                 shown.text = t
             }
             follow("")
-            val note = say("Need $need% right. " + if (caps) "Capital letters and punctuation count." else "Punctuation counts.", 14f)
+            val note = say("Type all ${wanted.trim().length} characters, $need% right. " + if (caps) "Capital letters and punctuation count." else "Punctuation counts.", 14f)
             val unlock = button("Unlock", true) { done(null) }
             fun allow(yes: Boolean) {
                 unlock.isEnabled = yes
@@ -155,8 +155,14 @@ fun challenge(ctx: Context, step: Step, app: String, done: (minutes: Int?) -> Un
             val box = typingBox(ctx) {
                 follow(plainText(it))
                 val right = accuracy(it, wanted, caps)
-                note.text = "Right so far: $right%. Need $need%."
-                allow(right >= need)
+                // Every character has to be typed, however many mistakes are allowed. Spaces at the end don't count.
+                val left = plainText(wanted).trim().length - plainText(it).trimEnd().length
+                note.text = when {
+                    left > 0 -> "$left more to type"
+                    left < 0 -> "${-left} too many"
+                    else -> "$right% right. Need $need%."
+                }
+                allow(left == 0 && right >= need)
             }
             col.add(box, 16)
             col.add(note, 8)

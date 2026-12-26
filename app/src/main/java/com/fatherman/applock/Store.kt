@@ -34,6 +34,15 @@ class Store(ctx: Context) {
 
     fun setHidesNotes(app: String, on: Boolean) = p.edit().putBoolean("notes:$app", on).apply()
 
+    /** Hide its card on the recent apps screen. On unless unticked. */
+    fun hidesPreview(app: String) = p.getBoolean("preview:$app", true)
+
+    /** Hide its small floating video window. On unless unticked. */
+    fun hidesFloating(app: String) = p.getBoolean("floating:$app", true)
+
+    fun setHidesScreens(app: String, preview: Boolean, floating: Boolean) =
+        p.edit().putBoolean("preview:$app", preview).putBoolean("floating:$app", floating).apply()
+
     /** Cover its home screen widgets. Off unless ticked. */
     fun hidesWidgets(app: String) = p.getBoolean("widgets:$app", false)
 
@@ -152,7 +161,7 @@ class Store(ctx: Context) {
     /** Drops everything chosen for [app], so turning its lock on starts from the same settings every time. */
     fun forget(app: String) {
         val e = p.edit()
-        for (key in listOf("rule", "relock", "sentence", "picked", "accuracy", "code", "notes", "widgets", "reset")) e.remove("$key:$app")
+        for (key in listOf("rule", "relock", "sentence", "picked", "accuracy", "code", "notes", "widgets", "preview", "floating", "reset")) e.remove("$key:$app")
         // The used time stays, so switching a lock off and on does not start it over.
         for (key in p.all.keys) if (key.startsWith("opt:$app:") || ":$app#" in key) e.remove(key)
         e.apply()
