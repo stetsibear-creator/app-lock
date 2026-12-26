@@ -252,7 +252,17 @@ class MainActivity : Activity() {
         val missing = missing()
         if (missing.isNotEmpty()) top.add(banner(missing))
         top.add(words("App Lock", 28f, bold = true), if (missing.isEmpty()) 0 else 16)
-        top.add(words(Version.label(Version.mine(this), Version.newest(this)), 14f, Look.DIM))
+        val line = LinearLayout(this)
+        line.gravity = Gravity.CENTER_VERTICAL
+        line.addView(words(Version.label(Version.mine(this), Version.newest(this)), 14f, Look.DIM))
+        if (Version.old(Version.mine(this), Version.newest(this))) {
+            val update = words("Update", 14f)
+            update.background = RippleDrawable(ColorStateList.valueOf(0x44FFFFFF), box(Look.RAISED, 10, Look.EDGE), null)
+            update.setPadding(dp(10), dp(3), dp(10), dp(3))
+            update.setOnClickListener { download() }
+            line.addView(update, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.marginStart = dp(8) })
+        }
+        top.add(line)
         val ready = store.hasPin && serviceOn()
         val count = store.apps.size
         top.add(words(
@@ -278,6 +288,12 @@ class MainActivity : Activity() {
             add(pill("Restore from a file") { pickFile(OPEN_FILE) }, 10)
             if (undoFile().exists()) add(pill("Undo restore") { undoRestore() }, 10)
         })
+    }
+
+    private fun download() = try {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Version.DOWNLOAD)))
+    } catch (_: ActivityNotFoundException) {
+        tell("No browser found to download with")
     }
 
     // ---- Backup ----

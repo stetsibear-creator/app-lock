@@ -10,10 +10,15 @@ import kotlin.concurrent.thread
 object Version {
     private const val URL_LATEST = "https://api.github.com/repos/stetsibear-creator/app-lock/releases/latest"
 
+    /** The newest app file itself, so the phone's browser downloads it. */
+    const val DOWNLOAD = "https://github.com/stetsibear-creator/app-lock/releases/download/latest/AppLock.apk"
+
+    fun old(mine: Int, newest: Int) = mine > 1 && newest > mine
+
     fun name(build: Int) = "v ${build / 10}.${build % 10}"
 
     fun label(mine: Int, newest: Int) =
-        if (mine > 1 && newest > mine) "${name(mine)} / ${name(newest)} (Old version)" else name(mine)
+        if (old(mine, newest)) "${name(mine)} / ${name(newest)} (Old version)" else name(mine)
 
     /** The build number at the end of a release's name, or null. */
     fun build(releaseName: String): Int? = Regex("- build (\\d+)\\s*$").find(releaseName)?.groupValues?.get(1)?.toIntOrNull()
