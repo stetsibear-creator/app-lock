@@ -291,7 +291,7 @@ class MainActivity : Activity() {
     }
 
     private fun download() = try {
-        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Version.DOWNLOAD)))
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Version.download(Version.newest(this)))))
     } catch (_: ActivityNotFoundException) {
         tell("No browser found to download with")
     }

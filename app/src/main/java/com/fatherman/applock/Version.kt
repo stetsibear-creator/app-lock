@@ -10,8 +10,8 @@ import kotlin.concurrent.thread
 object Version {
     private const val URL_LATEST = "https://api.github.com/repos/stetsibear-creator/app-lock/releases/latest"
 
-    /** The newest app file itself, so the phone's browser downloads it. */
-    const val DOWNLOAD = "https://github.com/stetsibear-creator/app-lock/releases/download/latest/AppLock.apk"
+    /** The newest app file itself, its version in its name, so the phone's browser downloads it. */
+    fun download(build: Int) = "https://github.com/stetsibear-creator/app-lock/releases/download/latest/AppLock-v${build / 10}.${build % 10}.apk"
 
     fun old(mine: Int, newest: Int) = mine > 1 && newest > mine
 

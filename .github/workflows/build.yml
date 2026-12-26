@@ -71,7 +71,9 @@ jobs:
             note="Newest build. Passed the virtual phone tests."
           fi
           cp app/build/outputs/apk/release/app-release.apk AppLock.apk
+          named="AppLock-v$((GITHUB_RUN_NUMBER / 10)).$((GITHUB_RUN_NUMBER % 10)).apk"
+          cp AppLock.apk "$named"
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest AppLock.apk --target "${{ github.sha }}" --latest \
+          gh release create latest "$named" AppLock.apk --target "${{ github.sha }}" --latest \
             --title "App Lock - build ${{ github.run_number }}" \
             --notes "$note On your phone, download AppLock.apk and open it."
