@@ -967,6 +967,8 @@ class LockService : AccessibilityService() {
         gate.seen(seen, now)
         anchors.clear()
         preview(readRecents(now) + widgets(now) + floating())
+        // Gone home or to recent apps from the file page: that is leaving App Lock.
+        if (Session.pickingFile && (onRecents || open.any { it.first == launcher })) Session.settingsOpenUntil = 0
         sealing(open, now)
 
         val app = seen.firstOrNull { gate.blocked(it, now) }

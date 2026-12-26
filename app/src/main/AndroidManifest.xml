@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Only to see whether a newer version is out. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Only asked for if you tick "lock its notifications too". -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Only asked for if you choose "scan my saved code" or "walk steps". -->
