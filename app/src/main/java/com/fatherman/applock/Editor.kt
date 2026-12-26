@@ -19,6 +19,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import com.fatherman.applock.Look.add
 import com.fatherman.applock.Look.box
 import com.fatherman.applock.Look.dp
@@ -58,6 +59,10 @@ class Editor(private val act: Activity, private val app: String, private val nam
     private var previews = store.hidesPreview(app)
     private var floating = store.hidesFloating(app)
     private var widgets = store.hidesWidgets(app)
+    private var disguise = store.disguise(app)
+    /** Which list is open in the disguise card: "picture", "style" or neither. */
+    private var choosing = ""
+    private var pinProblem = ""
     private var resetAt = store.reset(app)
     private val savedIds: List<Int>
     private var lastId: Int
@@ -193,6 +198,8 @@ class Editor(private val act: Activity, private val app: String, private val nam
                 line()
                 checkbox("Floating video", "The small window that stays on top of other apps", "floating", floating) { floating = !floating }
             }
+            section("Disguise")
+            card { disguiseCard() }
         }
 
         if (problem.isNotEmpty()) add(act.words(problem, 16f, Look.OFF), 14)
@@ -203,6 +210,95 @@ class Editor(private val act: Activity, private val app: String, private val nam
         TestHooks.mark(keep, "save")
         add(keep, 22)
         wide("Cancel", "cancel", 10) { done() }
+    }
+
+    private fun LinearLayout.disguiseCard() {
+        switchRow("Disguise this app", disguise.on) {
+            disguise = disguise.copy(on = it)
+            choosing = ""
+        }
+        if (!disguise.on) return
+        line()
+        val sample = ImageView(act)
+        sample.setImageBitmap(Disguise.draw(act, disguise.picture, disguise.style, act.dp(64)))
+        sample.contentDescription = "How it will look"
+        add(sample, 14, act.dp(64))
+        add(act.words(disguise.name.ifBlank { "No name yet" }, 14f, if (disguise.name.isBlank()) Look.DIM else Look.TEXT).also { it.gravity = Gravity.CENTER }, 6)
+
+        add(act.words("Name", 14f, Look.DIM), 10)
+        val field = act.words(disguise.name.ifBlank { "Type a name" }, 17f, if (disguise.name.isBlank()) Look.DIM else Look.TEXT)
+        field.background = act.box(Look.BG, 14, Look.EDGE)
+        field.setPadding(act.dp(14), act.dp(12), act.dp(14), act.dp(12))
+        field.setOnClickListener {
+            askText("Name it goes by", disguise.name, false) { disguise = disguise.copy(name = it) }
+        }
+        TestHooks.mark(field, "dname")
+        add(field, 4)
+
+        fun open(id: String, title: String, now: String) {
+            row(title, now, act.words(if (choosing == id) "\u25B4" else "\u25BE", 22f, Look.DIM), id) {
+                choosing = if (choosing == id) "" else id
+                render()
+            }
+        }
+        open("picture", "Picture", Disguise.picture(disguise.picture).title)
+        if (choosing == "picture") tiles(Disguise.PICTURES.map { it.id to it.title }, disguise.picture, { it to disguise.style }) {
+            disguise = disguise.copy(picture = it)
+        }
+        line()
+        open("style", "Style", Disguise.STYLES.first { it.id == disguise.style }.title)
+        if (choosing == "style") tiles(Disguise.STYLES.map { it.id to it.title }, disguise.style, { disguise.picture to it }) {
+            disguise = disguise.copy(style = it)
+        }
+
+        val there = Disguise.onHome(act, app)
+        wide(if (there) "Update home screen icon" else "Add home screen icon", "pin", 10) {
+            pinProblem = when {
+                disguise.name.isBlank() -> "Type a name for the disguise first."
+                there -> { Disguise.refresh(act, app, disguise); "" }
+                !Disguise.addToHome(act, app, disguise) -> "This home screen can't add icons."
+                else -> ""
+            }
+            if (there && pinProblem.isEmpty()) Toast.makeText(act, "Home screen icon updated", Toast.LENGTH_SHORT).show()
+            render()
+        }
+        if (pinProblem.isNotEmpty()) add(act.words(pinProblem, 14f, Look.OFF), 6)
+    }
+
+    /** Four to a row. Each is an id and its name; [look] gives the picture and style to draw it with. */
+    private fun LinearLayout.tiles(all: List<Pair<String, String>>, picked: String, look: (String) -> Pair<String, String>, pick: (String) -> Unit) {
+        val grid = LinearLayout(act)
+        grid.orientation = LinearLayout.VERTICAL
+        grid.background = act.box(Look.BG, 14, Look.EDGE)
+        grid.setPadding(act.dp(6), act.dp(6), act.dp(6), act.dp(6))
+        for (four in all.chunked(4)) {
+            val r = LinearLayout(act)
+            for (i in 0 until 4) {
+                val cell = LinearLayout(act)
+                cell.orientation = LinearLayout.VERTICAL
+                cell.gravity = Gravity.CENTER_HORIZONTAL
+                cell.setPadding(0, act.dp(8), 0, act.dp(6))
+                four.getOrNull(i)?.let { (id, title) ->
+                    val (picture, style) = look(id)
+                    val image = ImageView(act)
+                    image.setImageBitmap(Disguise.draw(act, picture, style, act.dp(48)))
+                    cell.addView(image, LinearLayout.LayoutParams(act.dp(48), act.dp(48)))
+                    val words = act.words(title, 12f, if (id == picked) Look.TEXT else Look.DIM)
+                    words.gravity = Gravity.CENTER
+                    cell.addView(words, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                    if (id == picked) cell.background = act.box(Look.RAISED, 12, Look.TEXT)
+                    cell.contentDescription = title
+                    cell.setOnClickListener {
+                        pick(id)
+                        choosing = ""
+                        render()
+                    }
+                }
+                r.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+            }
+            grid.addView(r)
+        }
+        add(grid, 4)
     }
 
     private fun LinearLayout.pickPage(b: Box) {
@@ -718,6 +814,7 @@ class Editor(private val act: Activity, private val app: String, private val nam
             boxes.any { Step.SENTENCE in it.steps && texts(it).isEmpty() } -> "Step ${boxes.indexOfFirst { Step.SENTENCE in it.steps && texts(it).isEmpty() } + 1} has no sentence ticked. Tick one, or remove that option."
             boxes.any { Step.CODE in it.steps && (it.code.isEmpty() || !act.has(Manifest.permission.CAMERA)) } -> "Save a code first, or remove that option."
             Step.STEPS in r.steps && !act.has(Manifest.permission.ACTIVITY_RECOGNITION) -> "Allow step counting first, or remove that option."
+            !own && disguise.on && disguise.name.isBlank() -> "Type a name for the disguise, or turn it off."
             !own && relock == Relock(Relock.OFF, Relock.OFF, Relock.OFF) -> "Turn on at least one switch under \"When it locks again\"."
             else -> ""
         }
@@ -736,7 +833,10 @@ class Editor(private val act: Activity, private val app: String, private val nam
             store.setHidesNotes(app, notes)
             store.setHidesWidgets(app, widgets)
             store.setHidesScreens(app, previews, floating)
-            if (!notes) NoteService.clear(act, app)
+            store.setDisguise(app, disguise)
+            Disguise.refresh(act, app, disguise)
+            // A name-only notification already up would keep the old name.
+            NoteService.clear(act, app)
             store.apps = store.apps + app
         }
         done()

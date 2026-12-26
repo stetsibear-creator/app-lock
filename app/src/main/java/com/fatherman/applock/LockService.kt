@@ -891,11 +891,7 @@ class LockService : AccessibilityService() {
             return
         }
         if (left < 5_000 || !warned.add(app)) return
-        val name = try {
-            packageManager.getApplicationLabel(packageManager.getApplicationInfo(app, 0)).toString()
-        } catch (_: PackageManager.NameNotFoundException) {
-            return
-        }
+        val name = Disguise.name(this, app) ?: return
         hideWarning()
         val t = TextView(this)
         t.text = "$name locks in " + if (left > 55_000) "1 minute" else "${left / 1000} seconds"

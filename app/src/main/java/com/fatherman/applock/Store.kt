@@ -48,6 +48,16 @@ class Store(ctx: Context) {
 
     fun setHidesWidgets(app: String, on: Boolean) = p.edit().putBoolean("widgets:$app", on).apply()
 
+    fun disguise(app: String) = Disguise.Look(
+        p.getBoolean("disguise:$app", false),
+        p.getString("dname:$app", "") ?: "",
+        p.getString("dicon:$app", null) ?: Disguise.PICTURES[0].id,
+        p.getString("dstyle:$app", null) ?: Disguise.STYLES[0].id
+    )
+
+    fun setDisguise(app: String, look: Disguise.Look) = p.edit().putBoolean("disguise:$app", look.on)
+        .putString("dname:$app", look.name).putString("dicon:$app", look.picture).putString("dstyle:$app", look.style).apply()
+
     fun num(app: String, n: Num) = n.read(option(app, n.name))
 
     fun code(app: String): String =
@@ -161,7 +171,7 @@ class Store(ctx: Context) {
     /** Drops everything chosen for [app], so turning its lock on starts from the same settings every time. */
     fun forget(app: String) {
         val e = p.edit()
-        for (key in listOf("rule", "relock", "sentence", "picked", "accuracy", "code", "notes", "widgets", "preview", "floating", "reset")) e.remove("$key:$app")
+        for (key in listOf("rule", "relock", "sentence", "picked", "accuracy", "code", "notes", "widgets", "preview", "floating", "reset", "disguise", "dname", "dicon", "dstyle")) e.remove("$key:$app")
         // The used time stays, so switching a lock off and on does not start it over.
         for (key in p.all.keys) if (key.startsWith("opt:$app:") || ":$app#" in key) e.remove(key)
         e.apply()

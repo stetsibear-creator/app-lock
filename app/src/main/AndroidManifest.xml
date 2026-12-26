@@ -43,6 +43,14 @@
             </intent-filter>
         </activity>
 
+        <!-- Behind a disguised home screen icon. Shows nothing itself. -->
+        <activity
+            android:name=".OpenActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+
         <!-- Its own task, so closing it uncovers exactly the app that was being opened. -->
         <activity
             android:name=".LockActivity"

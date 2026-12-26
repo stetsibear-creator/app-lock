@@ -23,10 +23,10 @@ object Backup {
         key == "textNext" -> Kind.NUMBER
         ':' !in key -> null
         else -> when (key.substringBefore(':')) {
-            "relock", "opt", "code", "rule", "sentence", "picked", "text" -> Kind.TEXT
+            "relock", "opt", "code", "rule", "sentence", "picked", "text", "dname", "dicon", "dstyle" -> Kind.TEXT
             "reset", "accuracy" -> Kind.NUMBER
             "used", "usedDay" -> Kind.LONG
-            "notes", "preview", "floating", "widgets" -> Kind.YES
+            "notes", "preview", "floating", "widgets", "disguise" -> Kind.YES
             else -> null
         }
     }

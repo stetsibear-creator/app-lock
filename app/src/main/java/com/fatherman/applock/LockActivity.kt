@@ -108,7 +108,7 @@ class LockActivity : Activity() {
         col.setPadding(dp(24), dp(24), dp(24), dp(24))
         val icon = ImageView(this)
         if (own) icon.setImageResource(R.mipmap.ic_launcher)
-        else if (info != null) icon.setImageDrawable(packageManager.getApplicationIcon(info))
+        else if (info != null) icon.setImageDrawable(Disguise.icon(this, app))
         col.addView(icon, LinearLayout.LayoutParams(dp(72), dp(72)))
         col.add(words(if (own) "App Lock settings" else "${appName()} is locked", 22f, bold = true).also { it.gravity = Gravity.CENTER }, 14)
         // Which step this is, when there is more than one.
@@ -395,11 +395,7 @@ class LockActivity : Activity() {
         }, null)
     }
 
-    private fun appName() = try {
-        packageManager.getApplicationLabel(packageManager.getApplicationInfo(app, 0)).toString()
-    } catch (_: Exception) {
-        "Locked app"
-    }
+    private fun appName() = Disguise.name(this, app) ?: "Locked app"
 
     private fun stopAsking() {
         val c = cancel ?: return

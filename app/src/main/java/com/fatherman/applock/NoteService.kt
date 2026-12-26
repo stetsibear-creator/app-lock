@@ -43,11 +43,8 @@ class NoteService : NotificationListenerService() {
         if (!manager.areNotificationsEnabled() ||
             manager.getNotificationChannel(CHANNEL).importance == NotificationManager.IMPORTANCE_NONE) return
 
-        val name = try {
-            packageManager.getApplicationLabel(packageManager.getApplicationInfo(app, 0)).toString()
-        } catch (_: Exception) {
-            app
-        }
+        val fake = Disguise.of(this, app)
+        val name = Disguise.name(this, app) ?: app
         val tap = sbn.notification.contentIntent ?: packageManager.getLaunchIntentForPackage(app)?.let {
             PendingIntent.getActivity(this, app.hashCode(), it, PendingIntent.FLAG_IMMUTABLE)
         }
@@ -60,7 +57,7 @@ class NoteService : NotificationListenerService() {
             if (!stoodIn.add(sbn.key)) return
         }
         manager.notify(app, ID, Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_lock)
+            .setSmallIcon(fake?.let { Disguise.picture(it.picture).shape } ?: R.drawable.ic_lock)
             .setContentTitle(name)
             .setContentIntent(tap)
             .setAutoCancel(true)
