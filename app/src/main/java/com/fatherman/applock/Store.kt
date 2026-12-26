@@ -65,7 +65,7 @@ class Store(ctx: Context) {
     }
 
     /** The lock of [app] in words. */
-    fun words(app: String) = rule(app).words { sentence(wayKey(app, it)) }
+    fun words(app: String) = rule(app).words { sentences(wayKey(app, it)) }
 
     fun setRule(app: String, rule: Rule) = p.edit().putString("rule:$app", rule.save()).apply()
 
@@ -129,7 +129,7 @@ class Store(ctx: Context) {
     /** Drops the settings of a step that was removed. */
     fun forgetWays(key: String) {
         val e = p.edit()
-        for (k in listOf("sentence", "accuracy", "code")) e.remove("$k:$key")
+        for (k in listOf("sentence", "picked", "accuracy", "code")) e.remove("$k:$key")
         for (k in p.all.keys) if (k.startsWith("opt:$key:")) e.remove(k)
         e.apply()
     }
@@ -152,7 +152,7 @@ class Store(ctx: Context) {
     /** Drops everything chosen for [app], so turning its lock on starts from the same settings every time. */
     fun forget(app: String) {
         val e = p.edit()
-        for (key in listOf("rule", "relock", "sentence", "accuracy", "code", "notes", "widgets", "reset")) e.remove("$key:$app")
+        for (key in listOf("rule", "relock", "sentence", "picked", "accuracy", "code", "notes", "widgets", "reset")) e.remove("$key:$app")
         // The used time stays, so switching a lock off and on does not start it over.
         for (key in p.all.keys) if (key.startsWith("opt:$app:") || ":$app#" in key) e.remove(key)
         e.apply()
@@ -169,8 +169,59 @@ class Store(ctx: Context) {
     /** How much of the sentence has to be right, in percent. */
     fun accuracy(app: String) = p.getInt("accuracy:$app", 100)
 
-    fun setSentence(app: String, text: String, accuracy: Int) =
-        p.edit().putString("sentence:$app", text).putInt("accuracy:$app", accuracy).apply()
+    // ---- The list of saved sentences, shared by every app. Each has an id, so editing one changes it everywhere.
+
+    private fun ids(key: String) = p.getString(key, "")!!.split(",").filter { it.isNotEmpty() }
+
+    /** Every saved sentence: id to text, oldest first. */
+    fun library(): Map<String, String> {
+        if (!p.contains("library")) {
+            // First time: take in the sentences chosen before there was a list.
+            p.edit().putString("library", "").apply()
+            for (app in apps + own) for (g in rule(app).groups) if (Step.SENTENCE in g.steps) picked(wayKey(app, g.id))
+        }
+        return ids("library").associateWith { p.getString("text:$it", "")!! }
+    }
+
+    /** Saves a sentence and gives its id. One that is already there is not saved twice. */
+    fun saveSentence(text: String): String {
+        library().entries.firstOrNull { it.value == text }?.let { return it.key }
+        val id = p.getInt("textNext", 1)
+        p.edit().putInt("textNext", id + 1).putString("text:$id", text)
+            .putString("library", (ids("library") + id.toString()).joinToString(",")).apply()
+        return id.toString()
+    }
+
+    fun editSentence(id: String, text: String) = p.edit().putString("text:$id", text).apply()
+
+    fun dropSentence(id: String) =
+        p.edit().remove("text:$id").putString("library", (ids("library") - id).joinToString(",")).apply()
+
+    /** Apps whose saved lock can ask for this sentence. */
+    fun usersOf(id: String): List<String> = (apps + own).filter { app ->
+        rule(app).groups.any { Step.SENTENCE in it.steps && id in picked(wayKey(app, it.id)) }
+    }
+
+    /** The ids ticked for one step. */
+    fun picked(key: String): Set<String> {
+        val all = library()
+        if (!p.contains("picked:$key")) {
+            val old = sentence(key)
+            if (old.isBlank()) return emptySet()
+            p.edit().putString("picked:$key", saveSentence(old)).apply()
+            return ids("picked:$key").toSet()
+        }
+        return ids("picked:$key").filter { it in all }.toSet()
+    }
+
+    /** The sentences one step picks from. */
+    fun sentences(key: String): List<String> {
+        val on = picked(key)
+        return library().filterKeys { it in on }.values.filter { it.isNotBlank() }
+    }
+
+    fun setPicked(key: String, on: Set<String>, accuracy: Int) =
+        p.edit().putString("picked:$key", on.joinToString(",")).putInt("accuracy:$key", accuracy).apply()
 
     /** The code saved last. Apps locked before codes were per app still use it. */
     var code: String
@@ -217,6 +268,23 @@ object Session {
         // An app whose groups all wait for a limit is not locked until then.
         gate.locked = rules.filter { (app, r) -> r.active(usedMs(s, app)).groups.isNotEmpty() }.keys
         gate.rules = apps.associateWith { s.relock(it) }
+    }
+
+    /** The sentence drawn for each step. Kept until the app is unlocked, so backing out doesn't draw a new one. */
+    private val drawn = HashMap<String, String>()
+
+    fun sentenceFor(s: Store, key: String): String {
+        val from = s.sentences(key)
+        drawn[key]?.takeIf { it in from }?.let { return it }
+        // Two steps of one app don't ask for the same sentence, if there is another to pick.
+        val others = drawn.filterKeys { it != key && it.substringBefore('#') == key.substringBefore('#') }.values
+        val pick = from.filter { it !in others }.ifEmpty { from }.randomOrNull() ?: return ""
+        drawn[key] = pick
+        return pick
+    }
+
+    fun drawAgain(app: String) {
+        drawn.keys.removeAll { it.substringBefore('#') == app }
     }
 
     /** How long [app] was used since its last reset. */

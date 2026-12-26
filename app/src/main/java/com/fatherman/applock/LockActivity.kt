@@ -445,6 +445,7 @@ class LockActivity : Activity() {
         cancel = null
         shownFor = null
         val now = Session.now()
+        Session.drawAgain(app)
         if (app == packageName) Session.settingsOpenUntil = Long.MAX_VALUE
         else Session.gate.unlock(app, now, minutes?.let { now + it * 60_000L } ?: Long.MAX_VALUE)
         NoteService.clear(this, app)

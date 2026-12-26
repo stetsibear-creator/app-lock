@@ -33,7 +33,8 @@ import java.util.Calendar
 class Editor(private val act: Activity, private val app: String, private val name: String, private val done: () -> Unit) {
     /** One step, with its own settings for each option in it. */
     private class Box(var steps: List<Step>, val id: Int, var after: Int, val key: String) {
-        var sentence = ""
+        /** Ids of the saved sentences ticked for this step. */
+        var picked = emptySet<String>()
         var percent = 100
         var code = ""
         val changed = HashMap<String, String>()
@@ -76,7 +77,7 @@ class Editor(private val act: Activity, private val app: String, private val nam
         boxes = start.groups.map { g ->
             val key = wayKey(app, g.id)
             Box(g.steps, g.id, g.after, key).also {
-                it.sentence = store.sentence(key)
+                it.picked = store.picked(key)
                 it.percent = store.accuracy(key)
                 it.code = if (starting) "" else store.code(key)
             }
@@ -139,7 +140,7 @@ class Editor(private val act: Activity, private val app: String, private val nam
 
     private fun LinearLayout.mainPage() {
         header(if (own) "App Lock" else name, null, icon = true) { done() }
-        add(act.words(rule().words { id -> boxes.first { it.id == id }.sentence }, 15f), 10)
+        add(act.words(rule().words { id -> texts(boxes.first { it.id == id }) }, 15f), 10)
 
         section("Steps to open it")
         boxes.forEachIndexed { i, b ->
@@ -326,6 +327,82 @@ class Editor(private val act: Activity, private val app: String, private val nam
 
     // ---- The settings of each way ----
 
+    private fun texts(b: Box) = store.library().filterKeys { it in b.picked }.values.toList()
+
+    /** The sentence whose trash can was tapped once, or that can't go because a lock uses it. */
+    private var deleting = ""
+    private var inUse = ""
+
+    /** The saved sentences, the same list in every app. Ticked ones can come up in this step. */
+    private fun LinearLayout.sentences(b: Box) {
+        val all = store.library()
+        add(act.words("Saved sentences", 17f), 10)
+        if (all.isNotEmpty()) add(act.words(
+            when (texts(b).size) {
+                0 -> "Tick at least one"
+                1 -> "1 ticked. Tick more for a random one each time."
+                else -> "${texts(b).size} ticked. One is picked at random each time."
+            }, 14f, Look.DIM), 2)
+        for ((id, text) in all) {
+            val r = LinearLayout(act)
+            r.gravity = Gravity.CENTER_VERTICAL
+            r.minimumHeight = act.dp(52)
+            val flip = {
+                b.picked = if (id in b.picked) b.picked - id else b.picked + id
+                deleting = ""
+                inUse = ""
+                problem = ""
+                render()
+            }
+            val tick = CheckBox(act)
+            tick.isChecked = id in b.picked
+            tick.buttonTintList = ColorStateList.valueOf(Look.TEXT)
+            tick.contentDescription = text
+            tick.setOnClickListener { flip() }
+            r.addView(tick)
+            r.addView(act.words(text, 16f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also {
+                it.setMargins(act.dp(4), act.dp(8), act.dp(8), act.dp(8))
+            })
+            r.setOnClickListener { flip() }
+            r.addView(small(R.drawable.ic_edit, "Edit", false) {
+                askText("Edit this sentence", text, false) { if (it.isNotBlank()) store.editSentence(id, it) }
+            }, LinearLayout.LayoutParams(act.dp(38), act.dp(36)))
+            r.addView(small(R.drawable.ic_trash, "Delete", deleting == id) {
+                val users = store.usersOf(id)
+                when {
+                    users.isNotEmpty() -> inUse = id
+                    deleting != id -> deleting = id
+                    else -> {
+                        store.dropSentence(id)
+                        for (x in boxes) x.picked = x.picked - id
+                        deleting = ""
+                    }
+                }
+                render()
+            }, LinearLayout.LayoutParams(act.dp(38), act.dp(36)).also { it.marginStart = act.dp(6) })
+            add(r)
+            if (inUse == id) add(act.words("Still used by " + store.usersOf(id).joinToString(", ") { appName(it) } + ". Untick it there and save first.", 14f, Look.OFF), 2)
+            if (deleting == id) add(act.words("Tap the trash can again to delete it for good.", 14f, Look.OFF), 2)
+        }
+        wide("Add a sentence", "addSentence", 8) {
+            askText("New sentence", "", false) { if (it.isNotBlank()) b.picked = b.picked + store.saveSentence(it) }
+        }
+    }
+
+    private fun appName(pkg: String) = if (pkg == act.packageName) "App Lock" else try {
+        act.packageManager.getApplicationLabel(act.packageManager.getApplicationInfo(pkg, 0)).toString()
+    } catch (_: Exception) {
+        "a removed app"
+    }
+
+    private fun small(icon: Int, label: String, hot: Boolean, tap: () -> Unit) = ImageView(act).apply {
+        setImageResource(icon)
+        scaleType = ImageView.ScaleType.CENTER
+        background = act.box(if (hot) Look.OFF else Look.RAISED, 12, Look.EDGE)
+        contentDescription = label
+        setOnClickListener { tap() }
+    }
+
     private fun LinearLayout.settings(b: Box, s: Step) {
         fun note(text: String) = add(act.words(text, 14f, Look.DIM), 8)
         fun number(n: Num) = stepper(n.label, b.num(n), n.min, n.max, n.by) { b.changed[n.name] = it.toString() }
@@ -343,9 +420,7 @@ class Editor(private val act: Activity, private val app: String, private val nam
                 if (!act.canDo(Step.PHONE)) note("This phone has no screen lock, so the App PIN is asked instead.")
             }
             Step.SENTENCE -> {
-                row("Sentence", if (b.sentence.isBlank()) "Not set yet" else "\"${b.sentence}\"", arrow(), "sentence") {
-                    askText("The sentence you will type", b.sentence, false) { b.sentence = it }
-                }
+                sentences(b)
                 stepper("Percent you must get right", b.percent, 50, 100, 5) { b.percent = it }
                 switchRow("Capital letters count", b.option(SENTENCE_CAPS) != "0") { b.changed[SENTENCE_CAPS] = if (it) "1" else "0" }
             }
@@ -394,7 +469,13 @@ class Editor(private val act: Activity, private val app: String, private val nam
         Step.PIN -> "${num(Num.PIN_WAIT)}s wait after ${num(Num.PIN_TRIES)} wrong tries"
         Step.THUMB -> num(Num.THUMB_TOUCHES).let { if (it == 1) "1 touch" else "$it touches in a row" }
         Step.PHONE -> num(Num.PHONE_PAUSE).let { if (it == 0) "No pause" else "${it}s pause first" }
-        Step.SENTENCE -> if (sentence.isBlank()) "Sentence not set yet" else "$percent% right: \"$sentence\""
+        Step.SENTENCE -> texts(this).let {
+            when (it.size) {
+                0 -> "No sentence ticked yet"
+                1 -> "$percent% right: \"${it[0]}\""
+                else -> "$percent% right: a random one of ${it.size} sentences"
+            }
+        }
         Step.MATH -> "${num(Num.MATH_COUNT)} " + listOf("easy", "medium", "hard")[(option(MATH_LEVEL)?.toIntOrNull() ?: 1).coerceIn(0, 2)] + " problems"
         Step.WAIT -> "${num(Num.WAIT_SECONDS)} seconds"
         Step.WHY -> "At least ${num(Num.WHY_LETTERS)} letters"
@@ -628,7 +709,7 @@ class Editor(private val act: Activity, private val app: String, private val nam
         problem = when {
             r.groups.isEmpty() -> "Pick at least one option."
             boxes.any { it.steps.isEmpty() } -> "Step ${boxes.indexOfFirst { it.steps.isEmpty() } + 1} is empty. Pick an option for it, or remove it."
-            boxes.any { Step.SENTENCE in it.steps && it.sentence.isBlank() } -> "Set your sentence first, or remove that option."
+            boxes.any { Step.SENTENCE in it.steps && texts(it).isEmpty() } -> "Step ${boxes.indexOfFirst { Step.SENTENCE in it.steps && texts(it).isEmpty() } + 1} has no sentence ticked. Tick one, or remove that option."
             boxes.any { Step.CODE in it.steps && (it.code.isEmpty() || !act.has(Manifest.permission.CAMERA)) } -> "Save a code first, or remove that option."
             Step.STEPS in r.steps && !act.has(Manifest.permission.ACTIVITY_RECOGNITION) -> "Allow step counting first, or remove that option."
             !own && relock == Relock(Relock.OFF, Relock.OFF, Relock.OFF) -> "Turn on at least one switch under \"When it locks again\"."
@@ -639,7 +720,7 @@ class Editor(private val act: Activity, private val app: String, private val nam
         for (id in savedIds) if (boxes.none { it.id == id }) store.forgetWays(wayKey(app, id))
         for (b in boxes) {
             if (b.isNew) store.forgetWays(b.key)
-            if (Step.SENTENCE in b.steps) store.setSentence(b.key, b.sentence, b.percent)
+            if (Step.SENTENCE in b.steps) store.setPicked(b.key, b.picked, b.percent)
             if (Step.CODE in b.steps) store.setCode(b.key, b.code)
             store.setOptions(b.key, b.changed)
         }

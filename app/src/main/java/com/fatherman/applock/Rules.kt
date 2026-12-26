@@ -5,7 +5,7 @@ enum class Step(val title: String, val hint: String, val short: String) {
     PIN("App PIN", "Type your 4-digit PIN, then press OK", "your App PIN"),
     THUMB("Thumbprint", "Touch the fingerprint sensor", "your thumbprint"),
     PHONE("Phone lock", "Your phone's own screen lock", "your phone lock"),
-    SENTENCE("Type my sentence", "Type your own sentence, as exactly as you set", "typing your sentence"),
+    SENTENCE("Type my sentence", "Type a sentence of yours, or a random one from several", "typing your sentence"),
     MATH("Math problems", "Solve sums", "math problems"),
     WAIT("Wait", "Sit through a countdown", "a wait"),
     WHY("Say why", "Write why you are opening it", "saying why"),
@@ -55,11 +55,14 @@ data class Rule(val groups: List<Group>) {
         g.copy(steps = g.steps.map { if (it == Step.PIN || can(it, g.id)) it else Step.PIN }.distinct())
     })
 
-    /** The whole lock in one or two sentences. [sentence] gives the sentence of a step. */
-    fun words(sentence: (Int) -> String): String {
+    /** The whole lock in one or two sentences. [sentences] gives the ones a step picks from. */
+    fun words(sentences: (Int) -> List<String>): String {
         fun say(g: Group) = g.steps.joinToString(" or ") { s ->
-            val own = if (s == Step.SENTENCE) sentence(g.id).trim().trimEnd('.', ',') else ""
-            if (own.isEmpty()) s.short else "typing \"" + (if (own.length > 28) own.take(27).trim() + "\u2026" else own) + "\""
+            val from = if (s == Step.SENTENCE) sentences(g.id) else emptyList()
+            val own = from.firstOrNull().orEmpty().trim().trimEnd('.', ',')
+            if (own.isEmpty()) s.short
+            else if (from.size > 1) "typing 1 of ${from.size} sentences, picked at random"
+            else "typing \"" + (if (own.length > 28) own.take(27).trim() + "\u2026" else own) + "\""
         }
         val now = real.filter { it.after == 0 }
         val later = real.filter { it.after > 0 }.groupBy { it.after }.toSortedMap()

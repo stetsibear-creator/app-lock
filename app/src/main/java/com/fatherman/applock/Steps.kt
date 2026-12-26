@@ -50,7 +50,7 @@ object TestHooks {
 fun Context.canDo(step: Step, app: String = ""): Boolean = when (step) {
     Step.THUMB -> getSystemService(BiometricManager::class.java).canAuthenticate(BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
     Step.PHONE -> getSystemService(BiometricManager::class.java).canAuthenticate(DEVICE_CREDENTIAL) == BiometricManager.BIOMETRIC_SUCCESS
-    Step.SENTENCE -> Store(this).sentence(app).isNotBlank()
+    Step.SENTENCE -> Store(this).sentences(app).isNotEmpty()
     Step.CODE -> Store(this).code(app).isNotEmpty() && has(Manifest.permission.CAMERA)
     Step.STEPS -> has(Manifest.permission.ACTIVITY_RECOGNITION) &&
         (TestHooks.note != null || getSystemService(SensorManager::class.java).getDefaultSensor(Sensor.TYPE_STEP_DETECTOR) != null)
@@ -118,7 +118,7 @@ fun challenge(ctx: Context, step: Step, app: String, done: (minutes: Int?) -> Un
 
     when (step) {
         Step.SENTENCE -> {
-            val wanted = store.sentence(app)
+            val wanted = Session.sentenceFor(store, app)
             val need = store.accuracy(app)
             val caps = store.option(app, SENTENCE_CAPS) != "0"
             col.add(say("Type this:"))
