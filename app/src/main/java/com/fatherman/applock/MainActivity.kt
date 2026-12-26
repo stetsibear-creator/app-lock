@@ -261,6 +261,17 @@ class MainActivity : Activity() {
             update.setPadding(dp(10), dp(3), dp(10), dp(3))
             update.setOnClickListener { download() }
             line.addView(update, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.marginStart = dp(8) })
+            val security = words("Security", 14f)
+            security.background = RippleDrawable(ColorStateList.valueOf(0x44FFFFFF), box(Look.RAISED, 10, Look.EDGE), null)
+            security.setPadding(dp(10), dp(3), dp(10), dp(3))
+            security.setOnClickListener {
+                try {
+                    startActivity(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS))
+                } catch (_: ActivityNotFoundException) {
+                    tell("Open Settings, then Security and privacy")
+                }
+            }
+            line.addView(security, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).also { it.marginStart = dp(8) })
         }
         top.add(line)
         val ready = store.hasPin && serviceOn()
