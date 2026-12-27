@@ -26,7 +26,7 @@
          are plain. The home screen uses the ones of MainActivity. -->
     <application
         android:allowBackup="false"
-        android:icon="@mipmap/ic_plain"
+        android:icon="@drawable/ic_blank"
         android:label="@string/plain_name"
         android:theme="@style/App">
 
