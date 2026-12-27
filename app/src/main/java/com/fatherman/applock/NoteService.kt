@@ -8,7 +8,7 @@ import android.content.Context
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 
-/** Swaps a chosen app's notifications for one that shows only the app's name. */
+/** Swaps a chosen app's notifications for one that says it is locked, or its made-up name. */
 class NoteService : NotificationListenerService() {
     override fun onListenerConnected() {
         live = this
@@ -44,7 +44,8 @@ class NoteService : NotificationListenerService() {
             manager.getNotificationChannel(CHANNEL).importance == NotificationManager.IMPORTANCE_NONE) return
 
         val fake = Disguise.of(this, app)
-        val name = Disguise.name(this, app) ?: app
+        // A disguised app goes by its made-up name; any other is not named at all.
+        val name = fake?.name ?: "Locked app"
         val tap = sbn.notification.contentIntent ?: packageManager.getLaunchIntentForPackage(app)?.let {
             PendingIntent.getActivity(this, app.hashCode(), it, PendingIntent.FLAG_IMMUTABLE)
         }
@@ -57,7 +58,7 @@ class NoteService : NotificationListenerService() {
             if (!stoodIn.add(sbn.key)) return
         }
         manager.notify(app, ID, Notification.Builder(this, CHANNEL)
-            .setSmallIcon(fake?.let { Disguise.picture(it.picture).shape } ?: R.drawable.ic_lock)
+            .setSmallIcon(fake?.let { Disguise.picture(it.picture).shape } ?: R.drawable.ic_blank)
             .setContentTitle(name)
             .setContentIntent(tap)
             .setAutoCancel(true)

@@ -192,7 +192,7 @@ class Editor(private val act: Activity, private val app: String, private val nam
             card {
                 checkbox("Recent apps preview", "Its card says \"Locked\"", "previews", previews) { previews = !previews }
                 line()
-                checkbox("Notifications", "They show only the app's name", "notes", notes) { notes = !notes }
+                checkbox("Notifications", "They say only \"Locked app\", or its fake name", "notes", notes) { notes = !notes }
                 line()
                 checkbox("Home screen widgets", "They say \"Locked\"", "widgets", widgets) { widgets = !widgets }
                 line()
