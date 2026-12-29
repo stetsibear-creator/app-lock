@@ -490,6 +490,11 @@ class LockService : AccessibilityService() {
                 }
             }
         }
+        // The home screen app can go on listing the cards after he is back in an app. Whoever has the
+        // focus settles it, so nothing drawn for the cards is ever left lying over an app.
+        val front = windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused }
+            ?.root?.packageName?.toString()
+        if (front != null && front !in recentsOwners()) onRecents = false
         followCards(here, every.isNotEmpty(), empty && every.isEmpty(), now)
         if (!onRecents || empty) return emptyList()
         track(before, here, nodes, named, labels, wide)
