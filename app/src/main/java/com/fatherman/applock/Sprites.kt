@@ -50,20 +50,6 @@ class Sprites(private val service: AccessibilityService, private val main: Handl
         }
     }
 
-    /** A small picture that is already drawn, such as a fake icon. */
-    fun prepare(app: String, image: Bitmap) {
-        val old = all[app]
-        if (old != null && old.image === image) return
-        drop(app)
-        val one = One(image, image.width, image.height)
-        all[app] = one
-        try {
-            image.copy(Bitmap.Config.HARDWARE, false)?.let { attach(one, it.hardwareBuffer) }
-        } catch (t: Throwable) {
-            Log.w(LockService.TAG, "no moving icon for $app", t)
-        }
-    }
-
     private fun attach(one: One, buffer: HardwareBuffer) {
         try {
             val sc = SurfaceControl.Builder().setName("Card").setFormat(PixelFormat.RGBA_8888)
