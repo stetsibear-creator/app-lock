@@ -289,6 +289,11 @@ class LockService : AccessibilityService() {
         val screen = screenArea()
         // Apps whose preview may be seen are left alone.
         fronts = open.filter { it.first in gate.locked && store.hidesPreview(it.first) }.map { (app, w) -> Front(app, w.id, realSize(w, screen)) }
+        // A permission pop-up over a locked app is its own window, and lands in the app's preview too.
+        val asking = fronts.firstOrNull { gate.blocked(it.app, now) }?.app
+            ?: coveredApp.takeIf { now - coveredAt < 5000 && it in gate.locked && gate.blocked(it, now) && store.hidesPreview(it) }
+        if (asking != null) fronts = fronts + open.filter { it.first.endsWith("permissioncontroller") }
+            .map { (_, w) -> Front(asking, w.id, realSize(w, screen)) }
         val here = fronts.mapTo(HashSet()) { it.app }
         val away = onRecents || open.any { it.first == launcher }
         // A window that can't be read yet may be the home screen, so don't take it for being back in the app.
@@ -299,8 +304,9 @@ class LockService : AccessibilityService() {
             val shut = gate.blocked(app, now)
             if (shut) {
                 // Back on screen, maybe with a new window surface.
-                if (goneAt.remove(app) != null) s.take(app)
-                fronts.filter { it.app == app && !s.has(it.window, it.size) }.forEach { seal(it, true) }
+                // The new page replaces the old one with no gap between them.
+                val returned = goneAt.remove(app) != null
+                fronts.filter { it.app == app && (returned || !s.has(it.window, it.size)) }.forEach { seal(it, true) }
             } else if (overtaken(app, open, screen) && overtook.add(app)) {
                 // Another app is opening on top, by a link for example. Its first moment is the last chance.
                 if (app in alone) {
@@ -329,6 +335,8 @@ class LockService : AccessibilityService() {
         alone = if (away) alone.intersect(here) else here
         for (app in s.apps()) if (app !in here) {
             val since = goneAt.getOrPut(app) { now }
+            // The recent apps screen can show a window live, so a locked app keeps its page until unlocked.
+            if (gate.blocked(app, now) && store.hidesPreview(app)) continue
             // The picture has been taken by now. On the recent apps screen the window itself may still be shown.
             if (!onRecents && now - since > 1000) {
                 s.take(app)
@@ -1012,7 +1020,7 @@ class LockService : AccessibilityService() {
             if (lockUp != null) lookAgain()
             else if (wanted.isNotEmpty() && shades.isEmpty()) lookAgain(50)
             else if (onRecents) lookAgain(if (cards.isEmpty()) 100 else 50)
-            else if (seals?.any() == true) lookAgain(100)
+            else if (seals?.apps()?.any { !Session.gate.blocked(it, now) } == true) lookAgain(100)
             else if (shades.isNotEmpty()) lookAgain(250)
             else if (gate.watching(now)) lookAgain(500)
             else if (lastSeen.isNotEmpty()) lookAgain(1000)
