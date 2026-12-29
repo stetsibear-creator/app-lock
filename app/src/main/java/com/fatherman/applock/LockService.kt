@@ -822,6 +822,15 @@ class LockService : AccessibilityService() {
         main.postDelayed(again, 250)
     }
 
+    /** A disguised icon was tapped: cover before the real app is even started. */
+    fun opening(app: String) {
+        val now = Session.now()
+        if (!Session.gate.blocked(app, now)) return
+        expecting = true
+        cover(app, now)
+        lookAgain()
+    }
+
     private fun isActivity(pkg: String, cls: String?): Boolean {
         cls ?: return false
         return activities.getOrPut("$pkg/$cls") {
