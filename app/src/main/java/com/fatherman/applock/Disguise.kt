@@ -1,5 +1,6 @@
 package com.fatherman.applock
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ShortcutInfo
@@ -139,6 +140,7 @@ object Disguise {
             Icon.createWithAdaptiveBitmap(bitmap)
         }
         return ShortcutInfo.Builder(ctx, id(app))
+            .setActivity(ComponentName(ctx, "${ctx.packageName}.HideMe"))
             .setShortLabel(name)
             .setLongLabel(name)
             .setIcon(icon)

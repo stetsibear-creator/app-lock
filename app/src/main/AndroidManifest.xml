@@ -43,6 +43,20 @@
             </intent-filter>
         </activity>
 
+        <!-- The home screen stamps a made shortcut with the icon of the screen it belongs to. This one
+             is see-through, so the disguised icons get no padlock. He hides it from the app list. -->
+        <activity-alias
+            android:name=".HideMe"
+            android:targetActivity=".MainActivity"
+            android:icon="@drawable/ic_blank"
+            android:label="Hide me"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- Behind a disguised home screen icon. Shows nothing itself. -->
         <activity
             android:name=".OpenActivity"
