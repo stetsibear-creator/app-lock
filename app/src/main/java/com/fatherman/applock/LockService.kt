@@ -79,6 +79,7 @@ class LockService : AccessibilityService() {
             it.prepare(full, true)
             it.prepare(full, false)
             sprites = Sprites(this, main, worker)
+            riders = Sprites(this, main, worker)
         }
         registerReceiver(screen, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -99,6 +100,8 @@ class LockService : AccessibilityService() {
         glideUntil = 0
         sprites?.keepOnly(emptySet())
         sprites = null
+        riders?.keepOnly(emptySet())
+        riders = null
         try {
             unregisterReceiver(screen)
         } catch (_: IllegalArgumentException) {
@@ -425,6 +428,8 @@ class LockService : AccessibilityService() {
         onRecents = false
         val before = tracks
         tracks = emptyList()
+        val rode = riding
+        riding = emptyList()
         val gate = Session.gate
         if (gate.locked.isEmpty()) {
             cards.clear()
@@ -449,7 +454,7 @@ class LockService : AccessibilityService() {
         // The node that carries the app's name, the smallest one on its card.
         val named = HashMap<String, Pair<AccessibilityNodeInfo, Rect>>()
         // Cards of locked apps that go by a made-up name, whose real icon gets the fake picture.
-        val masks = LinkedHashMap<Rect, Pair<AccessibilityNodeInfo, Disguise.Look>>()
+        val masks = LinkedHashMap<Rect, Triple<AccessibilityNodeInfo, Disguise.Look, String>>()
         val screen = screenArea()
         val wide = screen.width()
         val tall = screen.height()
@@ -481,7 +486,7 @@ class LockService : AccessibilityService() {
                     val at = Rect().also { node.getBoundsInScreen(it) }
                     if (named[pkg].let { it == null || at.width() < it.second.width() }) named[pkg] = node to at
                     if ((gate.blocked(pkg, now) || pkg in pictures) && store.hidesPreview(pkg)) hide.putIfAbsent(card, n to pkg)
-                    if (gate.blocked(pkg, now)) Disguise.of(this, pkg)?.let { masks.putIfAbsent(card, n to it) }
+                    if (gate.blocked(pkg, now)) Disguise.of(this, pkg)?.let { masks.putIfAbsent(card, Triple(n, it, pkg)) }
                 }
             }
         }
@@ -491,7 +496,7 @@ class LockService : AccessibilityService() {
         val shapes = every.mapValues { (card, name) -> picture(card, name, wide) }
         // Cards are stacked: each one lies on top of the one to its left. Only cover what shows.
         val icons = masks.mapNotNull { (card, what) ->
-            val (node, look) = what
+            val (node, look, pkg) = what
             val icon = (shapes[card] ?: picture(card, card, wide)).icon.at
             // Slightly bigger than the real icon, so none of its edge shows.
             val at = Rect(icon).apply { inset(-dp(2f).toInt(), -dp(2f).toInt()) }
@@ -503,6 +508,16 @@ class LockService : AccessibilityService() {
             anchors.add(node to card)
             val badge = badges.getOrPut("${look.picture}/${look.style}/${at.width()}") {
                 Disguise.draw(this, look.picture, look.style, at.width())
+            }
+            // The same picture, ready to ride along while the cards move.
+            riders?.let { r ->
+                r.prepare(pkg, badge)
+                val name = named[pkg]?.first?.let { it.text ?: it.contentDescription }?.toString() ?: return@let
+                val next = nodes.keys.filter { it.left > card.left + wide / 20 }.minByOrNull { it.left }
+                riding = riding + Rider(
+                    pkg, name, named.getValue(pkg).first, node, nodes[next], card.width(), card.height(),
+                    at.top - card.top, at.width(), rode.firstOrNull { it.app == pkg }?.x
+                )
             }
             Cover(area, at, 0f, badge = badge)
         }
@@ -536,6 +551,15 @@ class LockService : AccessibilityService() {
     )
 
     private var tracks = emptyList<Track>()
+
+    /** A fake icon, and the card it sits on. */
+    private class Rider(
+        val app: String, val name: String, val label: AccessibilityNodeInfo, val card: AccessibilityNodeInfo,
+        val next: AccessibilityNodeInfo?, val wide: Int, val tall: Int, val down: Int, val size: Int, var x: Float?
+    )
+
+    private var riding = emptyList<Rider>()
+    private var riders: Sprites? = null
     private var sprites: Sprites? = null
     private var glideUntil = 0L
     private var gliding = false
@@ -561,7 +585,7 @@ class LockService : AccessibilityService() {
 
     /** Cards are moving: move the pictures of unlocked apps with them. */
     private fun glide() {
-        if (sprites == null || !onRecents || tracks.isEmpty()) return stopGliding()
+        if (sprites == null || !onRecents || (tracks.isEmpty() && riding.isEmpty())) return stopGliding()
         glideUntil = SystemClock.uptimeMillis() + 2000
         covered = 0
         step()
@@ -574,13 +598,14 @@ class LockService : AccessibilityService() {
     private fun stopGliding() {
         glideUntil = 0
         sprites?.hideAll()
+        riders?.hideAll()
     }
 
     private val frame = object : Choreographer.FrameCallback {
         override fun doFrame(t: Long) {
             // The still picture has taken over, or there is nothing left to follow.
             if (shades.isNotEmpty()) covered++
-            if (covered > 3 || !onRecents || tracks.isEmpty() || SystemClock.uptimeMillis() > glideUntil) {
+            if (covered > 3 || !onRecents || (tracks.isEmpty() && riding.isEmpty()) || SystemClock.uptimeMillis() > glideUntil) {
                 gliding = false
                 return stopGliding()
             }
@@ -598,8 +623,33 @@ class LockService : AccessibilityService() {
                 tr.x = null
                 s.hide(t, tr.app)
             }
+            riders?.let { r -> for (icon in riding) if (!ride(icon, r, t, wide, now)) {
+                icon.x = null
+                r.hide(t, icon.app)
+            } }
             t.apply()
         }
+    }
+
+    /** Puts one fake icon on top of its card's real one. False if it should not be shown. */
+    private fun ride(i: Rider, r: Sprites, t: SurfaceControl.Transaction, screen: Int, now: Long): Boolean {
+        if (!Session.gate.blocked(i.app, now) || !i.label.refresh() || !i.card.refresh() || !i.card.isVisibleToUser) return false
+        // Cards get reused for other apps while sliding.
+        val said = i.label.text?.toString() ?: i.label.contentDescription?.toString()
+        if (said != i.name) return false
+        val card = Rect().also { i.card.getBoundsInScreen(it) }
+        val scale = card.height() / i.tall.toFloat()
+        if (scale !in 0.6f..1.2f) return false
+        // A card that is partly off the screen is reported cut off, so measure from the side that shows.
+        val left = if (card.left <= 0) card.right - i.wide * scale else card.left.toFloat()
+        // Lean ahead a little: the card has moved on by the time this is drawn.
+        val x = left + (left - (i.x ?: left)).coerceIn(-90f, 90f) * 0.7f
+        i.x = left
+        val from = x + (i.wide - i.size) * scale / 2
+        val next = i.next?.takeIf { it.refresh() }?.let { n -> Rect().also { n.getBoundsInScreen(it) }.left }
+            ?.takeIf { it > left + screen / 20 && it > from }
+        r.place(t, i.app, from, card.top + i.down * scale, scale, next, 1f)
+        return true
     }
 
     /** Puts one picture where its card is now. False if it should not be shown. */
