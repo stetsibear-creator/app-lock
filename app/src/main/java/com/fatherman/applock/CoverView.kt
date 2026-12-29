@@ -20,7 +20,7 @@ data class Picture(val image: Bitmap, val at: Rect, val skip: Float)
  * What to cover, in screen pixels. [whole] is the full shape, [area] the part of it that shows.
  * [slant] is how much its top and bottom edges close in towards the right, per pixel.
  */
-data class Cover(val area: Rect, val whole: Rect, val round: Float, val holes: List<Hole> = emptyList(), val slant: Float = 0f, val picture: Picture? = null)
+data class Cover(val area: Rect, val whole: Rect, val round: Float, val holes: List<Hole> = emptyList(), val slant: Float = 0f, val picture: Picture? = null, val badge: Bitmap? = null)
 
 /** "Locked", or the real picture of an app that is not, exactly in the shape of its card. */
 class CoverView(context: Context, val cover: Cover) : View(context) {
@@ -76,6 +76,10 @@ class CoverView(context: Context, val cover: Cover) : View(context) {
     fun paint(canvas: Canvas) = onDraw(canvas)
 
     override fun onDraw(canvas: Canvas) {
+        cover.badge?.let {
+            canvas.drawBitmap(it, (cover.whole.left - cover.area.left).toFloat(), (cover.whole.top - cover.area.top).toFloat(), smooth)
+            return
+        }
         cover.picture?.let { return draw(it, canvas) }
         canvas.drawPath(shape, fill)
         if (width > text.measureText("Locked") * 1.2f && height > text.textSize * 1.5f) {

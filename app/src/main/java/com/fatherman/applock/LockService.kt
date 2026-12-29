@@ -440,6 +440,8 @@ class LockService : AccessibilityService() {
         val nodes = HashMap<Rect, AccessibilityNodeInfo>()
         // The node that carries the app's name, the smallest one on its card.
         val named = HashMap<String, Pair<AccessibilityNodeInfo, Rect>>()
+        // Cards of locked apps that go by a made-up name, whose real icon gets the fake picture.
+        val masks = LinkedHashMap<Rect, Pair<AccessibilityNodeInfo, Disguise.Look>>()
         val screen = screenArea()
         val wide = screen.width()
         val tall = screen.height()
@@ -471,6 +473,7 @@ class LockService : AccessibilityService() {
                     val at = Rect().also { node.getBoundsInScreen(it) }
                     if (named[pkg].let { it == null || at.width() < it.second.width() }) named[pkg] = node to at
                     if ((gate.blocked(pkg, now) || pkg in pictures) && store.hidesPreview(pkg)) hide.putIfAbsent(card, n to pkg)
+                    if (gate.blocked(pkg, now)) Disguise.of(this, pkg)?.let { masks.putIfAbsent(card, n to it) }
                 }
             }
         }
@@ -479,7 +482,23 @@ class LockService : AccessibilityService() {
         track(before, here, nodes, named, labels, wide)
         val shapes = every.mapValues { (card, name) -> picture(card, name, wide) }
         // Cards are stacked: each one lies on top of the one to its left. Only cover what shows.
-        return hide.mapNotNull { (card, what) ->
+        val icons = masks.mapNotNull { (card, what) ->
+            val (node, look) = what
+            val icon = (shapes[card] ?: picture(card, card, wide)).icon.at
+            // Slightly bigger than the real icon, so none of its edge shows.
+            val at = Rect(icon).apply { inset(-dp(2f).toInt(), -dp(2f).toInt()) }
+            val area = Rect(at)
+            // The next card lies on top of this one.
+            shapes.keys.filter { it != card && it.left > card.left + wide / 20 }.minByOrNull { it.left }
+                ?.let { area.right = minOf(area.right, it.left) }
+            if (!area.intersect(0, 0, wide, tall) || area.width() < 3) return@mapNotNull null
+            anchors.add(node to card)
+            val badge = badges.getOrPut("${look.picture}/${look.style}/${at.width()}") {
+                Disguise.draw(this, look.picture, look.style, at.width())
+            }
+            Cover(area, at, 0f, badge = badge)
+        }
+        return icons + hide.mapNotNull { (card, what) ->
             val (node, pkg) = what
             val mine = shapes[card] ?: picture(card, card, wide)
             val over = shapes.filterKeys { it != card && it.left > card.left + wide / 20 && it.left < card.right }.values
@@ -498,6 +517,9 @@ class LockService : AccessibilityService() {
             )
         }
     }
+
+    /** Drawn once each, so an unchanged screen gives equal boxes. */
+    private val badges = HashMap<String, Bitmap>()
 
     /** An unlocked app's card, and what is needed to follow it. */
     private class Track(
